@@ -234,24 +234,28 @@ function toneOf(row: CheckingAreaRow): BinTone {
 // Colour carries the status, so the grid reads as a board rather than a
 // list of names. Kept as whole class strings because Tailwind only keeps
 // classes it can see written out.
+// Red for both "Finish Good Ready" and "Rak Kosong Belum Ready", blue for
+// "Rak Kosong Ready", as asked. Note the two reds are deliberately the
+// same: colour alone no longer tells those two apart, so the label under
+// each tile is what distinguishes them.
 const TONE_BUTTON: Record<BinTone, string> = {
-  finishGood: 'border-emerald-300 bg-emerald-50 text-emerald-700',
-  full: 'border-amber-300 bg-amber-50 text-amber-700',
-  empty: 'border-sky-200 bg-sky-50 text-sky-700',
+  finishGood: 'border-red-300 bg-red-50 text-red-700',
+  full: 'border-sky-300 bg-sky-50 text-sky-700',
+  empty: 'border-red-300 bg-red-50 text-red-700',
   unknown: 'border-[#E2E8F0] bg-white text-slate-400',
 }
 
 const TONE_TEXT: Record<BinTone, string> = {
-  finishGood: 'text-emerald-600',
-  full: 'text-amber-600',
-  empty: 'text-sky-600',
+  finishGood: 'text-red-600',
+  full: 'text-sky-600',
+  empty: 'text-red-600',
   unknown: 'text-slate-400',
 }
 
 const TONE_DOT: Record<BinTone, string> = {
-  finishGood: 'bg-emerald-500',
-  full: 'bg-amber-500',
-  empty: 'bg-sky-400',
+  finishGood: 'bg-red-500',
+  full: 'bg-sky-500',
+  empty: 'bg-red-500',
   unknown: 'bg-slate-300',
 }
 

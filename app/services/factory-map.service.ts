@@ -65,6 +65,14 @@ export interface LocationCodesResult {
   warehouseCodes: string[]
   /** Same, for Production Location. */
   productionCodes: string[]
+  /**
+   * Group Lines and the location codes in each, so the map can draw one
+   * labelled block around them.
+   *
+   * Only groups that actually have codes come back — an empty one has
+   * nothing to draw a box around.
+   */
+  groups: { id: string, name: string, color: string, codes: string[] }[]
 }
 
 // Real location codes (Quarantine Areas, EXIM Locations, Empty Pallet

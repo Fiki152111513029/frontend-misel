@@ -213,6 +213,9 @@ function pathPoints(path: number[][]) {
 // chargerLocationCodes/parkingLocationCodes are the Charger Area/Parking
 // Area subsets, used to pick their own icon over the generic one.
 const locationCodes = ref<Set<string>>(new Set())
+// Group Lines and which codes belong to each, straight off the same call
+// that supplies locationCodes.
+const groupLines = ref<{ id: string, name: string, color: string, codes: string[] }[]>([])
 const chargerLocationCodes = ref<Set<string>>(new Set())
 const parkingLocationCodes = ref<Set<string>>(new Set())
 // Live Warehouse/Production Location occupancy, straight off RCS's own
@@ -271,6 +274,80 @@ const nodeIconSize = computed(() => {
   const topo = topology.value
   if (!topo) return 0
   return Math.max(topo.width, topo.height) / 120
+})
+
+/**
+ * One translucent block per Group Line, sized to the nodes inside it.
+ *
+ * Derived from namedNodes rather than from the group's codes alone,
+ * because only namedNodes knows where each code actually sits on this
+ * map's topology. A group whose codes are all on another floor therefore
+ * contributes nothing here, which is right — it has nothing to enclose.
+ *
+ * The box is padded by a node icon's width so the icons sit inside it
+ * rather than on its edge, and the label is placed above the top edge.
+ */
+interface GroupBlock {
+  id: string
+  name: string
+  color: string
+  x: number
+  y: number
+  width: number
+  height: number
+  labelX: number
+  labelY: number
+}
+
+const groupBlocks = computed<GroupBlock[]>(() => {
+  if (!topology.value || namedNodes.value.length === 0) return []
+
+  // Built once per render rather than per group: with a dozen groups and
+  // a few hundred nodes, scanning the node list per group is the kind of
+  // quadratic that only shows up on the biggest floor.
+  const nodesByCode = new Map<string, { x: number, y: number }>()
+  for (const node of namedNodes.value) {
+    nodesByCode.set(node.content, { x: node.x, y: flipY(node.y) })
+  }
+
+  const pad = nodeIconSize.value * 1.1
+
+  return groupLines.value.flatMap((group) => {
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    let found = 0
+
+    for (const code of group.codes) {
+      const point = nodesByCode.get(code)
+      if (!point) continue
+      found += 1
+      if (point.x < minX) minX = point.x
+      if (point.x > maxX) maxX = point.x
+      if (point.y < minY) minY = point.y
+      if (point.y > maxY) maxY = point.y
+    }
+
+    // None of this group's codes are on this map.
+    if (found === 0) return []
+
+    const x = minX - pad
+    const y = minY - pad
+    return [{
+      id: group.id,
+      name: group.name,
+      color: group.color,
+      x,
+      y,
+      // A single-node group collapses to zero width/height without this,
+      // which SVG renders as nothing at all.
+      width: Math.max(maxX - minX + pad * 2, pad * 2),
+      height: Math.max(maxY - minY + pad * 2, pad * 2),
+      labelX: x + pad * 0.5,
+      labelY: y + pad * 0.9,
+    }]
+  })
 })
 
 const hoveredNodeId = ref<string | null>(null)
@@ -684,6 +761,7 @@ async function loadLocationCodes() {
     locationCodes.value = new Set(result.codes)
     chargerLocationCodes.value = new Set(result.chargerCodes)
     parkingLocationCodes.value = new Set(result.parkingCodes)
+    groupLines.value = result.groups ?? []
   } catch {
     // Non-fatal — the map still renders, just without line/dock markers.
   }
@@ -853,12 +931,49 @@ onBeforeUnmount(() => {
               :key="index"
               :points="pathPoints(path)"
               fill="none"
-              stroke="#BFC6C4"
+              stroke="#4382DF"
               :stroke-width="pathStrokeWidth"
               stroke-linecap="square"
               stroke-linejoin="miter"
               vector-effect="non-scaling-stroke"
             />
+
+            <!-- Group Line blocks. Drawn before the node markers so they sit
+                 behind them: the block is context, the icons are the thing
+                 being read. pointer-events none for the same reason — it
+                 must never swallow a click meant for a node. -->
+            <g v-for="block in groupBlocks" :key="block.id" style="pointer-events: none">
+              <rect
+                :x="block.x"
+                :y="block.y"
+                :width="block.width"
+                :height="block.height"
+                :fill="block.color"
+                fill-opacity="0.18"
+                :stroke="block.color"
+                stroke-opacity="0.5"
+                :stroke-width="nodeIconSize * 0.06"
+                :rx="nodeIconSize * 0.2"
+                vector-effect="non-scaling-stroke"
+              />
+              <!-- Counter-rotated so the name stays upright whichever way
+                   the operator has spun the map. -->
+              <g :transform="`rotate(${-rotation} ${block.labelX} ${block.labelY})`">
+                <text
+                  :x="block.labelX"
+                  :y="block.labelY"
+                  :fill="block.color"
+                  text-anchor="start"
+                  dominant-baseline="central"
+                  :font-size="nodeIconSize * 0.9"
+                  font-weight="700"
+                  style="paint-order: stroke"
+                  stroke="#FFFFFF"
+                  :stroke-width="nodeIconSize * 0.18"
+                  stroke-linejoin="round"
+                >{{ block.name }}</text>
+              </g>
+            </g>
 
             <!-- Named line/dock markers (e.g. "L3CPA") — hover or click to see the code. -->
             <g

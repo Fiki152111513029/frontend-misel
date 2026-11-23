@@ -64,6 +64,7 @@ function toggleAll() {
 const columns = [
   { key: 'name', label: 'Name' },
   { key: 'iRaypleLocationCode', label: 'iRayple Location Code' },
+  { key: 'groupLine', label: 'Group Line', width: '160px' },
   { key: 'isActive', label: 'Status', width: '90px' },
   { key: 'actions', label: 'Actions', width: '120px' },
 ]
@@ -71,6 +72,7 @@ const columns = [
 const sortableColumns = [
   { key: 'name', label: 'Name' },
   { key: 'iRaypleLocationCode', label: 'iRayple Location Code' },
+  { key: 'groupLine', label: 'Group Line', width: '160px' },
   { key: 'isActive', label: 'Status', width: '90px' },
 ]
 
@@ -160,6 +162,16 @@ function openQr(item: WarehouseLocation) {
           </td>
           <td class="px-4 py-3 text-sm font-mono font-medium text-[#0F1F52]">
             {{ item.iRaypleLocationCode }}
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <span v-if="!item.groupLine" class="text-slate-400">-</span>
+            <span v-else class="inline-flex items-center gap-2">
+              <span
+                class="h-3.5 w-3.5 shrink-0 rounded border border-black/10"
+                :style="{ backgroundColor: item.groupLine.color }"
+              />
+              <span class="font-medium text-[#0F1F52]">{{ item.groupLine.name }}</span>
+            </span>
           </td>
           <td class="px-4 py-3">
             <span

@@ -1,1 +1,3 @@
-jadi ketika subtasseq 25 maka timer berjalan bukan waktu berangkat berjalannya ketika waktu habis baru triger endpointnya kenapa qurent que que ketika selesai masih ada kok ngga ngikutin yang tanpa transit
+jalur yang ada dilive map kan itu dimapnya warna abu abu saya ingin ubah jadi warna #4382DF
+ubah pada AMR Status
+yang menampilkan state ubah ke name robot 

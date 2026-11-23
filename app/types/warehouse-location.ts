@@ -3,6 +3,10 @@ export interface WarehouseLocation {
   name: string
   iRaypleLocationCode: string
   isActive: boolean
+  /** Which Group Line draws this location on the map; null for none. */
+  groupLineId: string | null
+  /** Resolved alongside the row so the table can show name and colour. */
+  groupLine: { id: string, name: string, color: string } | null
   createdAt: string
   updatedAt: string
   deletedAt: string | null
@@ -12,6 +16,8 @@ export interface CreateWarehouseLocationInput {
   name: string
   iRaypleLocationCode: string
   isActive?: boolean
+  /** null takes it out of its group; omitted leaves it unchanged. */
+  groupLineId?: string | null
 }
 
 export type UpdateWarehouseLocationInput = Partial<CreateWarehouseLocationInput>
