@@ -64,7 +64,8 @@ export const NAV_MENUS: MenuEntry[] = [
     ],
   },
   { label: 'Master Area' },
-   {
+   { title: 'Group Lines', icon: LandPlot, path: '/dashboard/group-lines', permission: 'group-line.read' },
+  {
     title: 'Production Lines',
     icon: LandPlot,
     children: [

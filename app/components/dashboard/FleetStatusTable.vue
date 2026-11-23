@@ -108,7 +108,7 @@ function batteryColor(battery: number) {
         <thead>
           <tr class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             <th class="pb-2 font-semibold">AMR</th>
-            <th class="pb-2 font-semibold">State</th>
+            <th class="pb-2 font-semibold">Name</th>
             <th class="pb-2 text-right font-semibold">Batt.</th>
           </tr>
         </thead>
@@ -122,12 +122,17 @@ function batteryColor(battery: number) {
           </tr>
           <tr v-for="row in pagedRows" :key="row.unitId" class="align-middle">
             <td class="py-1.5 pr-2 text-xs font-bold text-[#0F1F52]">{{ row.unitId }}</td>
+            <!-- The robot's name, not its live state. The severity tint is
+                 kept on it so the colour still carries what the footer
+                 legend is counting, and the live state is on the tooltip
+                 rather than lost. -->
             <td class="py-1.5 pr-2">
               <span
                 class="block truncate rounded-md px-2 py-1 text-center text-[11px] font-medium"
                 :class="statusStyles[severity(row.status)]"
+                :title="row.status ?? 'Unknown'"
               >
-                {{ row.status ?? 'Unknown' }}
+                {{ row.name || '-' }}
               </span>
             </td>
             <td class="py-1.5 text-right">

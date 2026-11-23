@@ -24,12 +24,19 @@ const emit = defineEmits<{
 const name = ref('')
 const iRaypleLocationCode = ref('')
 const isActive = ref(true)
+const groupLineId = ref('')
 const errors = reactive<{ name?: string; iRaypleLocationCode?: string }>({})
+
+// Only active groups are offered: an inactive one is not drawn on the map,
+// so assigning a location to it would look like nothing happened.
+const { items: groupLines, fetchGroupLines } = useGroupLines()
+const activeGroupLines = computed(() => groupLines.value.filter(group => group.isActive))
 
 function resetFields() {
   name.value = props.warehouseLocation?.name ?? ''
   iRaypleLocationCode.value = props.warehouseLocation?.iRaypleLocationCode ?? ''
   isActive.value = props.warehouseLocation?.isActive ?? true
+  groupLineId.value = props.warehouseLocation?.groupLineId ?? ''
   errors.name = undefined
   errors.iRaypleLocationCode = undefined
 }
@@ -37,7 +44,10 @@ function resetFields() {
 watch(
   () => props.modelValue,
   (isOpen) => {
-    if (isOpen) resetFields()
+    if (isOpen) {
+      resetFields()
+      fetchGroupLines({ limit: 100 })
+    }
   },
   { immediate: true },
 )
@@ -67,6 +77,9 @@ function handleSubmit() {
     name: name.value.trim(),
     iRaypleLocationCode: iRaypleLocationCode.value.trim(),
     isActive: isActive.value,
+    // null, not undefined: on an edit, undefined would leave an existing
+    // group in place, so picking None could never ungroup a location.
+    groupLineId: groupLineId.value || null,
   })
 }
 
@@ -90,6 +103,23 @@ function handleCancel() {
         required
         :error="errors.iRaypleLocationCode"
       />
+      <div class="space-y-1.5">
+        <label class="block text-sm font-medium text-slate-700">Group Line</label>
+        <select
+          v-model="groupLineId"
+          class="w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#0F1F52] outline-none focus:border-[#01ADEF] focus:ring-2 focus:ring-[#01ADEF]/15"
+        >
+          <option value="">None</option>
+          <option v-for="group in activeGroupLines" :key="group.id" :value="group.id">
+            {{ group.name }}
+          </option>
+        </select>
+        <p class="text-xs text-slate-500">
+          Locations in the same group are drawn as one labelled block on the
+          Factory Map. Leave as None to draw this one on its own.
+        </p>
+      </div>
+
       <UiBaseCheckbox v-model="isActive" label="Active" />
     </div>
 

@@ -103,6 +103,8 @@ export interface RobotSystemStatus {
 
 export interface FleetStatusRow {
   unitId: string
+  /** The robot's own name, as set on the Robots page. */
+  name: string
   status: string | null
   /** Resolved from the robot's active task's subTaskSeq — null if it has no mission right now. */
   mission: string | null

@@ -30,6 +30,7 @@ const {
 const clientSort = ref<{ key: ProductionLocationSortKey, order: 'asc' | 'desc' } | null>(null)
 
 const CLIENT_SORT_ACCESSORS: Record<string, (item: ProductionLocation) => string | number> = {
+  groupLine: item => (item.groupLine?.name ?? '').toLowerCase(),
   iRaypleLocationCode: item => item.iRaypleLocationCode.toLowerCase(),
   isActive: item => (item.isActive ? 1 : 0),
 }
