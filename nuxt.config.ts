@@ -45,6 +45,18 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],
+      // Only the iFactis Move X mark, not the full lockup: the wordtext
+      // under it is unreadable at 32px and just muddies the tab.
+      //
+      // /favicon.ico is listed too, and kept as a real file, because
+      // browsers request it by path on their own — bookmarks and some
+      // crawlers never read these tags.
+      link: [
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/favicon.png' },
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 })
