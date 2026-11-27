@@ -344,8 +344,15 @@ const groupBlocks = computed<GroupBlock[]>(() => {
       // which SVG renders as nothing at all.
       width: Math.max(maxX - minX + pad * 2, pad * 2),
       height: Math.max(maxY - minY + pad * 2, pad * 2),
-      labelX: x + pad * 0.5,
-      labelY: y + pad * 0.9,
+      // Above the block, not inside it.
+      //
+      // Inside, the name had to fit in the padding strip between the top
+      // edge and the first node — about one icon tall — so it was
+      // squeezed against the border on a tight group and collided with
+      // it. Out here the block stays as small as its nodes allow and the
+      // name can be sized for reading instead of for fitting.
+      labelX: x,
+      labelY: y - pad * 0.45,
     }]
   })
 })
@@ -959,17 +966,21 @@ onBeforeUnmount(() => {
               <!-- Counter-rotated so the name stays upright whichever way
                    the operator has spun the map. -->
               <g :transform="`rotate(${-rotation} ${block.labelX} ${block.labelY})`">
+                <!-- Dark navy, not the group's own colour. A pale group
+                     reads its name as pale text, and the name is the part
+                     that has to survive being small -- the block beneath
+                     it already carries the colour. -->
                 <text
                   :x="block.labelX"
                   :y="block.labelY"
-                  :fill="block.color"
+                  fill="#0F1F52"
                   text-anchor="start"
-                  dominant-baseline="central"
-                  :font-size="nodeIconSize * 0.9"
+                  dominant-baseline="auto"
+                  :font-size="nodeIconSize * 1.15"
                   font-weight="700"
                   style="paint-order: stroke"
                   stroke="#FFFFFF"
-                  :stroke-width="nodeIconSize * 0.18"
+                  :stroke-width="nodeIconSize * 0.3"
                   stroke-linejoin="round"
                 >{{ block.name }}</text>
               </g>
