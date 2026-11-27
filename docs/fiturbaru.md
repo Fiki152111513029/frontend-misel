@@ -1,3 +1,1 @@
-jalur yang ada dilive map kan itu dimapnya warna abu abu saya ingin ubah jadi warna #4382DF
-ubah pada AMR Status
-yang menampilkan state ubah ke name robot 
+grup line yang ada pada warehouse location dan production location kenapa none saya ingin dibuatkan dan nantinya saya bisa menambahkan warna untuk masing masing groupline buat background dimap 
