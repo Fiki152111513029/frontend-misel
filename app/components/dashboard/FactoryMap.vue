@@ -299,6 +299,77 @@ interface GroupBlock {
   labelY: number
 }
 
+/**
+ * The SVG's own size in CSS pixels, tracked so a few things can be sized
+ * in pixels rather than in map units.
+ *
+ * Everything inside a viewBox scales with zoom, which is right for the
+ * floor itself — a rack is a fixed size in metres — but wrong for
+ * labelling drawn on top of it. A name that scales is unreadable zoomed
+ * out and oversized zoomed in.
+ */
+const svgSizePx = reactive({ w: 0, h: 0 })
+let svgResizeObserver: ResizeObserver | null = null
+
+watch(
+  svgRef,
+  (el) => {
+    svgResizeObserver?.disconnect()
+    svgResizeObserver = null
+    if (!el) return
+    svgResizeObserver = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      svgSizePx.w = entry.contentRect.width
+      svgSizePx.h = entry.contentRect.height
+    })
+    svgResizeObserver.observe(el)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  svgResizeObserver?.disconnect()
+  svgResizeObserver = null
+})
+
+/**
+ * How many map units one on-screen pixel covers right now.
+ *
+ * preserveAspectRatio is "meet", so the whole viewBox is fitted inside the
+ * element and the scale is whichever axis is the tighter fit. Multiply a
+ * pixel size by this and it keeps that pixel size at every zoom level.
+ *
+ * Zero until the first measurement lands; callers fall back to a
+ * map-unit size for that one frame rather than collapsing to nothing.
+ */
+const unitsPerPx = computed(() => {
+  if (svgSizePx.w <= 0 || svgSizePx.h <= 0) return 0
+  return Math.max(view.w / svgSizePx.w, view.h / svgSizePx.h)
+})
+
+// Group block geometry, in on-screen pixels. These are the numbers to
+// change if the blocks want to look heavier or lighter — they mean the
+// same thing at every zoom level.
+const GROUP_PAD_PX = 11
+const GROUP_LABEL_PX = 14
+const GROUP_LABEL_GAP_PX = 4
+const GROUP_RADIUS_PX = 5
+const GROUP_HALO_PX = 3
+const GROUP_BORDER_PX = 1.5
+
+/** Pixel size converted to map units, or a sane fallback before measuring. */
+function px(value: number): number {
+  const scale = unitsPerPx.value
+  if (scale > 0) return value * scale
+  // One frame at most, before the ResizeObserver reports. Sized off the
+  // node icons so the block is visible rather than zero-width.
+  return (value / 12) * nodeIconSize.value
+}
+
+const groupLabelFontSize = computed(() => px(GROUP_LABEL_PX))
+const groupHaloWidth = computed(() => px(GROUP_HALO_PX))
+const groupRadius = computed(() => px(GROUP_RADIUS_PX))
+
 const groupBlocks = computed<GroupBlock[]>(() => {
   if (!topology.value || namedNodes.value.length === 0) return []
 
@@ -310,7 +381,11 @@ const groupBlocks = computed<GroupBlock[]>(() => {
     nodesByCode.set(node.content, { x: node.x, y: flipY(node.y) })
   }
 
-  const pad = nodeIconSize.value * 1.1
+  // In map units, but derived from a pixel size — so the green margin
+  // around the icons looks the same whether the operator is zoomed right
+  // in or looking at the whole floor.
+  const pad = px(GROUP_PAD_PX)
+  const labelGap = px(GROUP_LABEL_GAP_PX)
 
   return groupLines.value.flatMap((group) => {
     let minX = Infinity
@@ -347,12 +422,11 @@ const groupBlocks = computed<GroupBlock[]>(() => {
       // Above the block, not inside it.
       //
       // Inside, the name had to fit in the padding strip between the top
-      // edge and the first node — about one icon tall — so it was
-      // squeezed against the border on a tight group and collided with
-      // it. Out here the block stays as small as its nodes allow and the
-      // name can be sized for reading instead of for fitting.
+      // edge and the first node, so it was squeezed against the border on
+      // a tight group and collided with it. Out here the block stays as
+      // small as its nodes allow and the name is sized for reading.
       labelX: x,
-      labelY: y - pad * 0.45,
+      labelY: y - labelGap,
     }]
   })
 })
@@ -959,8 +1033,8 @@ onBeforeUnmount(() => {
                 fill-opacity="0.18"
                 :stroke="block.color"
                 stroke-opacity="0.5"
-                :stroke-width="nodeIconSize * 0.06"
-                :rx="nodeIconSize * 0.2"
+                :stroke-width="GROUP_BORDER_PX"
+                :rx="groupRadius"
                 vector-effect="non-scaling-stroke"
               />
               <!-- Counter-rotated so the name stays upright whichever way
@@ -976,11 +1050,11 @@ onBeforeUnmount(() => {
                   fill="#0F1F52"
                   text-anchor="start"
                   dominant-baseline="auto"
-                  :font-size="nodeIconSize * 1.15"
+                  :font-size="groupLabelFontSize"
                   font-weight="700"
                   style="paint-order: stroke"
                   stroke="#FFFFFF"
-                  :stroke-width="nodeIconSize * 0.3"
+                  :stroke-width="groupHaloWidth"
                   stroke-linejoin="round"
                 >{{ block.name }}</text>
               </g>
