@@ -470,7 +470,16 @@ const MAX_TWEEN_MS = 3000
 // next tween and make the marker crawl.
 const INTERVAL_SMOOTHING = 0.3
 let observedUpdateMs = ROBOT_UPDATE_FALLBACK_MS
-let lastUpdateAt = 0
+// Per robot, not one shared stamp.
+//
+// Readings arrive for every robot in one batch, so a single shared stamp
+// measured a gap of roughly zero for every robot after the first. Those
+// near-zero samples dragged the smoothed interval down — with three
+// robots it settled near 220ms against real readings a second apart — so
+// each tween finished in a quarter of the gap and the marker sat frozen
+// for the rest of it. That stop-start is the stutter; keyed by id, every
+// sample is a real interval.
+const lastUpdateAtById = new Map<string, number>()
 // Guards against overlapping fetches — if a request runs longer than the
 // gap between signals (RCS telemetry has been observed to time out), skip
 // rather than piling up concurrent requests.
@@ -528,9 +537,10 @@ function unwrapOrientation(id: string, rawThousandths: number): number {
  * restarted an animation that never got near its target, so the marker
  * advanced a fraction of each segment and fell steadily further behind.
  */
-function tweenDuration(now: number) {
-  if (lastUpdateAt > 0) {
-    const gap = now - lastUpdateAt
+function tweenDuration(id: string, now: number) {
+  const previous = lastUpdateAtById.get(id)
+  if (previous !== undefined) {
+    const gap = now - previous
     // Ignore absurd gaps (tab in the background, socket reconnect) rather
     // than letting them poison the average.
     if (gap > 0 && gap < MAX_TWEEN_MS * 2) {
@@ -538,7 +548,7 @@ function tweenDuration(now: number) {
         = observedUpdateMs * (1 - INTERVAL_SMOOTHING) + gap * INTERVAL_SMOOTHING
     }
   }
-  lastUpdateAt = now
+  lastUpdateAtById.set(id, now)
   return Math.min(MAX_TWEEN_MS, Math.max(MIN_TWEEN_MS, observedUpdateMs * 1.1))
 }
 
@@ -586,7 +596,7 @@ function retargetRobotAnimation(id: string, x: number, y: number, orientationRaw
     fromY,
     fromOrientation,
     startTime: now,
-    duration: tweenDuration(now),
+    duration: tweenDuration(id, now),
   })
 }
 
