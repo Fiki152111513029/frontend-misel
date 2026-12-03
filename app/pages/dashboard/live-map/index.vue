@@ -78,7 +78,7 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
        nothing to spare. -->
   <div
     ref="shellRef"
-    class="animate-fade-in -m-4 flex flex-col bg-white md:-m-6"
+    class="animate-fade-in -m-4 flex flex-col bg-gradient-to-b from-[#EAF2FD] via-[#F4F8FE] to-[#EAF2FD] md:-m-6"
     :class="isFullscreen
       ? 'h-screen overflow-hidden p-3'
       : 'p-4 md:p-6 xl:h-[calc(100vh-4rem)] xl:overflow-hidden'"
@@ -133,7 +133,7 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
            Below xl it stacks, and there the square is sized by width again
            — "full height" means nothing in a column that scrolls. -->
       <div
-        class="aspect-square shrink-0 rounded-2xl shadow-xl shadow-slate-300/70"
+        class="aspect-square shrink-0 rounded-2xl shadow-lg shadow-[#1D4FD8]/10"
         :class="isFullscreen
           ? 'h-full w-auto max-w-[52%]'
           : 'mx-auto w-full max-w-[560px] xl:mx-0 xl:h-full xl:w-auto xl:max-w-[40%]'"
@@ -143,10 +143,10 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
 
       <!-- The pair: the day's figures, and what is queued right now. -->
       <div class="flex min-w-0 flex-1 flex-col gap-4">
-        <div class="rounded-2xl shadow-xl shadow-slate-300/70" :class="panelBox">
+        <div class="rounded-2xl shadow-lg shadow-[#1D4FD8]/10" :class="panelBox">
           <DashboardPanelsPerformance standalone />
         </div>
-        <div class="rounded-2xl shadow-xl shadow-slate-300/70" :class="panelBox">
+        <div class="rounded-2xl shadow-lg shadow-[#1D4FD8]/10" :class="panelBox">
           <DashboardPanelsRequestQueue standalone />
         </div>
       </div>
@@ -154,13 +154,13 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
       <!-- The trio, hard against the right edge: the fleet, what is wrong
            with it, and where it charges. -->
       <div class="flex min-w-0 flex-1 flex-col gap-4">
-        <div class="rounded-2xl shadow-xl shadow-slate-300/70" :class="panelBox">
+        <div class="rounded-2xl shadow-lg shadow-[#1D4FD8]/10" :class="panelBox">
           <DashboardFleetStatusTable compact />
         </div>
-        <div class="rounded-2xl shadow-xl shadow-slate-300/70" :class="panelBox">
+        <div class="rounded-2xl shadow-lg shadow-[#1D4FD8]/10" :class="panelBox">
           <DashboardPanelsAbnormality standalone />
         </div>
-        <div class="rounded-2xl shadow-xl shadow-slate-300/70" :class="panelBox">
+        <div class="rounded-2xl shadow-lg shadow-[#1D4FD8]/10" :class="panelBox">
           <DashboardPanelsChargerStatus standalone />
         </div>
       </div>

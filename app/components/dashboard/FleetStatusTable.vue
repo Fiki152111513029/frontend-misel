@@ -63,9 +63,9 @@ const summary = computed(() => ({
 }))
 
 const statusStyles: Record<Severity, string> = {
-  normal: 'bg-emerald-50 text-emerald-600',
-  warning: 'bg-amber-50 text-amber-600',
-  error: 'bg-red-50 text-red-600',
+  normal: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+  warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+  error: 'bg-red-50 text-red-700 ring-1 ring-red-200',
 }
 
 // Paged rather than scrolled in the sidebar: a scroll area inside a column
@@ -91,14 +91,19 @@ function batteryColor(battery: number) {
   <!-- Sidebar form -->
   <div
     v-if="props.compact"
-    class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white"
+    class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white"
   >
-    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3">
+    <!-- Matches PanelShell's card header by hand: this table predates that
+         component and renders its own chrome, so the two have to be kept
+         looking alike deliberately. -->
+    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#E6EEF9] bg-[#F5F9FF] px-4 py-3">
       <div class="flex min-w-0 items-center gap-2">
-        <svg class="h-4 w-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5v9H3.75zM7.5 16.5v2.25M16.5 16.5v2.25" />
-        </svg>
-        <p class="truncate text-xs font-bold uppercase tracking-wide text-[#0F1F52]">AMR Status</p>
+        <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-[#2F6FED] text-white">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5v9H3.75zM7.5 16.5v2.25M16.5 16.5v2.25" />
+          </svg>
+        </span>
+        <p class="truncate text-sm font-bold tracking-tight text-[#0F1F52]">AMR Status</p>
       </div>
       <DashboardPanelsPageStepper :page="page" :page-count="pageCount" @step="stepPage" />
     </div>
@@ -106,10 +111,10 @@ function batteryColor(battery: number) {
     <div class="min-h-0 flex-1 overflow-y-auto p-4">
       <table class="w-full text-left">
         <thead>
-          <tr class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          <tr class="border-b border-[#EEF3FB] text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             <th class="pb-2 font-semibold">AMR</th>
-            <th class="pb-2 font-semibold">Name</th>
-            <th class="pb-2 text-right font-semibold">Batt.</th>
+            <th class="pb-2 font-semibold">Status</th>
+            <th class="pb-2 text-right font-semibold">Battery</th>
           </tr>
         </thead>
         <tbody>
@@ -120,25 +125,28 @@ function batteryColor(battery: number) {
                 : 'No robots found' }}
             </td>
           </tr>
-          <tr v-for="row in pagedRows" :key="row.unitId" class="align-middle">
-            <td class="py-1.5 pr-2 text-xs font-bold text-[#0F1F52]">{{ row.unitId }}</td>
-            <!-- The robot's name, not its live state. The severity tint is
-                 kept on it so the colour still carries what the footer
-                 legend is counting, and the live state is on the tooltip
-                 rather than lost. -->
-            <td class="py-1.5 pr-2">
+          <tr
+            v-for="row in pagedRows"
+            :key="row.unitId"
+            class="border-b border-[#F3F7FD] align-middle last:border-0"
+          >
+            <!-- The robot's name, not its device serial: the serial is what
+                 RCS speaks, the name is what the floor calls it. -->
+            <td class="py-2 pr-2 text-xs font-bold text-[#0F1F52]">
+              {{ row.name || row.unitId }}
+            </td>
+            <td class="py-2 pr-2">
               <span
-                class="block truncate rounded-md px-2 py-1 text-center text-[11px] font-medium"
+                class="block truncate rounded-md px-2 py-1 text-center text-[11px] font-semibold"
                 :class="statusStyles[severity(row.status)]"
-                :title="row.status ?? 'Unknown'"
               >
-                {{ row.name || '-' }}
+                {{ row.status ?? 'Unknown' }}
               </span>
             </td>
-            <td class="py-1.5 text-right">
+            <td class="py-2 text-right">
               <div v-if="row.battery !== null" class="flex items-center justify-end gap-1.5">
-                <span class="text-[11px] font-medium text-[#0F1F52]">{{ row.battery }}%</span>
-                <div class="h-1.5 w-8 overflow-hidden rounded-full bg-slate-100">
+                <span class="text-[11px] font-bold text-[#0F1F52]">{{ row.battery }}%</span>
+                <div class="h-2 w-10 overflow-hidden rounded-full bg-[#EEF3FB]">
                   <div class="h-full rounded-full" :class="batteryColor(row.battery)" :style="{ width: `${row.battery}%` }" />
                 </div>
               </div>
