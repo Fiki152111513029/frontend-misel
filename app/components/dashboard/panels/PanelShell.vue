@@ -20,8 +20,16 @@ const props = withDefaults(
     last?: boolean
     /** Header text. Upper-cased by the card, left alone in a stack. */
     title: string
+    /**
+     * Header colour, for the one panel that is not routine.
+     *
+     * Alarms get a red header so a board glanced at from across the room
+     * says "something is wrong" before anyone reads a word of it. Every
+     * other panel stays blue, which is what makes the red mean anything.
+     */
+    tone?: 'default' | 'alert'
   }>(),
-  { standalone: false, last: false },
+  { standalone: false, last: false, tone: 'default' },
 )
 </script>
 
@@ -30,14 +38,29 @@ const props = withDefaults(
        so one busy panel cannot stretch the row its neighbours sit in. -->
   <div
     v-if="props.standalone"
-    class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white"
+    class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white"
   >
-    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3">
+    <!-- The header carries the panel's identity: a tinted strip, a filled
+         icon chip, and the name. Tinted rather than white so each card
+         reads as a unit from a distance, which is how a wall board is
+         actually read. -->
+    <div
+      class="flex flex-shrink-0 items-center justify-between gap-2 border-b px-4 py-3"
+      :class="props.tone === 'alert'
+        ? 'border-red-100 bg-red-50/70'
+        : 'border-[#E6EEF9] bg-[#F5F9FF]'"
+    >
       <div class="flex min-w-0 items-center gap-2">
-        <span class="flex-shrink-0 text-slate-400">
+        <span
+          class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-white"
+          :class="props.tone === 'alert' ? 'bg-red-500' : 'bg-[#2F6FED]'"
+        >
           <slot name="icon" />
         </span>
-        <p class="truncate text-xs font-bold uppercase tracking-wide text-[#0F1F52]">
+        <p
+          class="truncate text-sm font-bold tracking-tight"
+          :class="props.tone === 'alert' ? 'text-red-600' : 'text-[#0F1F52]'"
+        >
           {{ props.title }}
         </p>
       </div>
@@ -49,7 +72,7 @@ const props = withDefaults(
     </div>
 
     <!-- A footer the panel only fills when it has one (the queue's legend). -->
-    <div v-if="$slots.footer" class="flex-shrink-0 border-t border-[#E2E8F0] px-4 py-2.5">
+    <div v-if="$slots.footer" class="flex-shrink-0 border-t border-[#E6EEF9] bg-[#FAFCFF] px-4 py-2.5">
       <slot name="footer" />
     </div>
   </div>

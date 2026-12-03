@@ -25,6 +25,14 @@ interface ZoneAlarmEntry { deviceNum: string, alarmType: number | null, alarmDes
 interface ZoneError { label: string, percent: number, alarms: ZoneAlarmEntry[], moreCount: number }
 const zones = ref<ZoneError[]>([])
 
+// How many AMRs on THIS map currently carry an alarm, and which ones.
+//
+// Counted here rather than taken from the server's affectedRobotCount:
+// that one counts the whole site, and this panel only ever describes the
+// map on screen. The server's figure is still the right one for a
+// site-wide view, which is why it is sent.
+const affectedRobots = ref<string[]>([])
+
 async function loadAlarmStats() {
   const stats = await fetchDashboardStats()
   if (!stats) return
@@ -32,6 +40,16 @@ async function loadAlarmStats() {
   const areaNumber = dashboardFilters.areaNumber
   const byZone = stats.byZone.filter(zone => zone.areaId === areaNumber)
   const maxCount = Math.max(...byZone.map(zone => zone.count), 0)
+  // By device, not by alarm: one robot carrying three alarms is one
+  // robot in trouble.
+  const names = new Set<string>()
+  for (const alarm of stats.activeAlarms) {
+    if (alarm.areaId !== areaNumber) continue
+    const name = alarm.deviceName ?? alarm.deviceNum
+    if (name) names.add(name)
+  }
+  affectedRobots.value = [...names].sort()
+
   zones.value = byZone.slice(0, 5).map((zone) => {
     const alarmsInZone = stats.activeAlarms.filter(alarm => alarm.areaId === zone.areaId)
     return {
@@ -76,9 +94,10 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
     :standalone="props.standalone"
     :last="props.last"
     :title="props.standalone ? 'Alarm / Abnormality' : 'Abnormality'"
+    :tone="props.standalone ? 'alert' : 'default'"
   >
     <template #icon>
-      <svg class="h-4 w-4 text-red-500" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
       </svg>
     </template>
@@ -95,6 +114,40 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
       </svg>
       <DashboardPanelsPageStepper v-else :page="page" :page-count="pageCount" @step="stepPage" />
     </template>
+
+    <!-- How many robots are affected, before the per-zone breakdown.
+         Shown on Live Map only: the Dashboard's stacked card is read in
+         detail, while a board is read at a glance and this is the one
+         number someone walking past needs. -->
+    <div
+      v-if="props.standalone"
+      class="mb-3 flex items-center gap-3 rounded-xl border px-3 py-2.5"
+      :class="affectedRobots.length > 0
+        ? 'border-red-200 bg-red-50'
+        : 'border-emerald-200 bg-emerald-50'"
+    >
+      <span
+        class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-sm font-extrabold text-white"
+        :class="affectedRobots.length > 0 ? 'bg-red-500' : 'bg-emerald-500'"
+      >
+        {{ affectedRobots.length }}
+      </span>
+      <div class="min-w-0">
+        <p
+          class="text-xs font-bold"
+          :class="affectedRobots.length > 0 ? 'text-red-700' : 'text-emerald-700'"
+        >
+          {{ affectedRobots.length > 0 ? 'AMR kena alarm' : 'Semua AMR normal' }}
+        </p>
+        <p
+          v-if="affectedRobots.length > 0"
+          class="truncate text-[11px] font-medium text-red-600"
+          :title="affectedRobots.join(', ')"
+        >
+          {{ affectedRobots.join(', ') }}
+        </p>
+      </div>
+    </div>
 
     <div v-if="zones.length === 0" class="text-center text-xs text-slate-400" :class="props.standalone ? 'py-6' : 'mt-4'">
       {{ dashboardFilters.areaNumber === null

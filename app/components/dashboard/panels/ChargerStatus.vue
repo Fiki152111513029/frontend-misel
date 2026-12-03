@@ -95,21 +95,27 @@ useRealtime(['robots', 'stock'], loadRobots)
          two-across tiles that card has always shown. -->
     <table v-else-if="props.standalone" class="w-full text-left">
       <thead>
-        <tr class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        <tr class="border-b border-[#EEF3FB] text-[10px] font-semibold uppercase tracking-wide text-slate-400">
           <th class="pb-2 font-semibold">Charger</th>
-          <th class="pb-2 font-semibold">State</th>
+          <th class="pb-2 font-semibold">Status</th>
           <th class="pb-2 text-right font-semibold">AMR</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="hub in pagedHubs" :key="hub.id" class="align-middle">
-          <td class="py-1.5 pr-2 text-xs font-bold text-[#0F1F52]">{{ hub.id }}</td>
-          <td class="py-1.5 pr-2">
+        <tr
+          v-for="hub in pagedHubs"
+          :key="hub.id"
+          class="border-b border-[#F3F7FD] align-middle last:border-0"
+        >
+          <td class="py-2 pr-2 text-xs font-bold text-[#0F1F52]">{{ hub.id }}</td>
+          <td class="py-2 pr-2">
             <span
-              class="block truncate rounded-md px-2 py-1 text-center text-[11px] font-medium"
-              :class="hub.unit ? 'bg-[#01ADEF]/10 text-[#01ADEF]' : 'bg-slate-100 text-slate-400'"
+              class="block truncate rounded-md px-2 py-1 text-center text-[11px] font-semibold"
+              :class="hub.unit
+                ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                : 'bg-slate-50 text-slate-500 ring-1 ring-slate-200'"
             >
-              {{ hub.unit ? 'Charging' : 'Idle' }}
+              {{ hub.unit ? 'Charging' : 'Standby' }}
             </span>
           </td>
           <td class="py-1.5 text-right text-xs font-medium" :class="hub.unit ? 'text-[#0F1F52]' : 'text-slate-300'">

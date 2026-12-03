@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fetchFleetStatus } from '~/services/robot.service'
 import { fetchTaskStatusSummary } from '~/services/webhook-log.service'
 
 // The selected day's task breakdown read straight off RCS's task-status
@@ -61,6 +62,89 @@ async function loadTaskStatus() {
   }
 }
 
+// ---- the fleet ring (standalone only) ----------------------------------
+//
+// The card shows two different things on purpose, and they answer the two
+// questions a board is actually asked: how are the robots right now, and
+// how much work went through today. The ring is the fleet; the three
+// figures under it are the day.
+//
+// Only on Live Map. The Dashboard keeps the bar chart it has always had,
+// which breaks the day down further than three figures can.
+const FLEET_COLORS = {
+  running: '#16A34A',
+  idle: '#38BDF8',
+  charging: '#F6AE2D',
+  offline: '#94A3B8',
+  error: '#EF4444',
+} as const
+
+const fleetCounts = ref({
+  running: 0,
+  idle: 0,
+  charging: 0,
+  offline: 0,
+  error: 0,
+})
+
+/**
+ * Buckets the free-text state the telemetry API reports.
+ *
+ * The wording and casing vary between firmware versions (Idle,
+ * Initializing, In task, Fault, Offline, Charging, Upgrading), so this
+ * matches on substrings rather than on an exact list, and anything it does
+ * not recognise counts as idle rather than being dropped — a robot
+ * missing from the ring would make the headcount wrong.
+ */
+function fleetBucket(state: string | null): keyof typeof FLEET_COLORS {
+  const value = state?.toLowerCase() ?? ''
+  if (value.includes('fault') || value.includes('error')) return 'error'
+  if (value.includes('offline') || !value) return 'offline'
+  if (value.includes('charg')) return 'charging'
+  if (value.includes('task')) return 'running'
+  return 'idle'
+}
+
+async function loadFleet() {
+  if (!props.standalone) return
+  if (!dashboardFilters.isAreaResolved) return
+  if (dashboardFilters.areaNumber == null) {
+    fleetCounts.value = { running: 0, idle: 0, charging: 0, offline: 0, error: 0 }
+    return
+  }
+  try {
+    const rows = await fetchFleetStatus(dashboardFilters.areaNumber)
+    const next = { running: 0, idle: 0, charging: 0, offline: 0, error: 0 }
+    for (const row of rows) next[fleetBucket(row.status)] += 1
+    fleetCounts.value = next
+  } catch {
+    // Non-fatal — keep the last known fleet rather than blanking the ring.
+  }
+}
+
+const fleetSlices = computed(() => [
+  { label: 'Running', value: fleetCounts.value.running, color: FLEET_COLORS.running },
+  { label: 'Idle', value: fleetCounts.value.idle, color: FLEET_COLORS.idle },
+  { label: 'Charging', value: fleetCounts.value.charging, color: FLEET_COLORS.charging },
+  { label: 'Offline', value: fleetCounts.value.offline, color: FLEET_COLORS.offline },
+  { label: 'Error', value: fleetCounts.value.error, color: FLEET_COLORS.error },
+])
+
+const fleetTotal = computed(() =>
+  fleetSlices.value.reduce((sum, slice) => sum + slice.value, 0),
+)
+
+/** The day's figures, as the three tiles under the ring. */
+const taskTiles = computed(() => {
+  const by = (label: string) =>
+    statuses.value.find(status => status.label === label)?.value ?? 0
+  return [
+    { key: 'completed', label: 'Task Completed', value: by('Completed') },
+    { key: 'inProgress', label: 'In Progress', value: by('In Progress') },
+    { key: 'pending', label: 'Pending', value: by('Not Start') },
+  ]
+})
+
 const total = computed(() => statuses.value.reduce((sum, status) => sum + status.value, 0))
 function percentOf(value: number) {
   return total.value === 0 ? 0 : Math.round((value / total.value) * 100)
@@ -86,12 +170,21 @@ const chartOptions = computed<ApexCharts.ApexOptions>(() => ({
   tooltip: { theme: isDark.value ? 'dark' : 'light' },
 }))
 
-onMounted(loadTaskStatus)
+onMounted(() => {
+  void loadTaskStatus()
+  void loadFleet()
+})
 useRealtime('tasks', loadTaskStatus)
+// The ring follows the robots, which move far more often than the day's
+// totals change — so it listens on its own signal rather than sharing one.
+useRealtime(['robots', 'tasks'], loadFleet)
 // Switching map or day must re-scope immediately, not on the next tick.
 watch(
   () => [dashboardFilters.areaNumber, dashboardFilters.isAreaResolved, dashboardFilters.selectedDate],
-  loadTaskStatus,
+  () => {
+    void loadTaskStatus()
+    void loadFleet()
+  },
 )
 </script>
 
@@ -114,27 +207,75 @@ watch(
     </template>
 
     <template #badge>
-      <p class="whitespace-nowrap text-xs font-medium text-slate-400">TOTAL : {{ total }}</p>
+      <p class="whitespace-nowrap text-xs font-semibold text-slate-500">
+        Total : {{ props.standalone ? fleetTotal : total }}
+      </p>
     </template>
 
-    <div :class="props.standalone ? '' : 'mt-3'">
-      <ClientOnly>
-        <apexchart type="bar" :series="series" :options="chartOptions" height="130" />
-        <template #fallback>
-          <div class="flex h-[130px] items-center justify-center text-sm text-slate-400">
-            Loading chart...
-          </div>
-        </template>
-      </ClientOnly>
-    </div>
+    <!-- Live Map: the fleet as a ring, its breakdown beside it, and the
+         day's three headline figures underneath. -->
+    <template v-if="props.standalone">
+      <div class="flex items-center gap-4">
+        <div class="h-28 w-28 flex-shrink-0">
+          <DashboardPanelsFleetDonut
+            :slices="fleetSlices"
+            :total="fleetTotal"
+            unit="AMR"
+          />
+        </div>
 
-    <div class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
-      <div v-for="status in statuses" :key="status.label" class="flex items-center gap-2 text-xs">
-        <span class="h-2.5 w-2.5 flex-shrink-0 rounded-sm" :style="{ backgroundColor: status.color }" />
-        <span class="text-slate-500">{{ status.label }}</span>
-        <span class="ml-auto text-slate-400">{{ percentOf(status.value) }}%</span>
-        <span class="w-5 text-right font-medium text-[#0F1F52]">{{ status.value }}</span>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div
+            v-for="slice in fleetSlices"
+            :key="slice.label"
+            class="flex items-center gap-2 text-xs"
+          >
+            <span
+              class="h-3 w-3 flex-shrink-0 rounded-[3px]"
+              :style="{ backgroundColor: slice.color }"
+            />
+            <span class="truncate font-medium text-slate-600">{{ slice.label }}</span>
+            <span class="ml-auto font-bold text-[#0F1F52]">{{ slice.value }}</span>
+          </div>
+        </div>
       </div>
-    </div>
+
+      <div class="mt-4 grid grid-cols-3 gap-2">
+        <div
+          v-for="tile in taskTiles"
+          :key="tile.key"
+          class="rounded-xl border border-[#E6EEF9] bg-[#F8FBFF] px-2 py-3 text-center"
+        >
+          <p class="text-[11px] font-medium leading-tight text-slate-500">
+            {{ tile.label }}
+          </p>
+          <p class="mt-1 text-xl font-extrabold text-[#0F1F52]">{{ tile.value }}</p>
+        </div>
+      </div>
+    </template>
+
+    <!-- Dashboard: the bar chart, unchanged. It breaks the day down
+         further than three figures can, which is what that page is for. -->
+    <template v-else>
+      <div class="mt-3">
+        <ClientOnly>
+          <apexchart type="bar" :series="series" :options="chartOptions" height="130" />
+          <template #fallback>
+            <div class="flex h-[130px] items-center justify-center text-sm text-slate-400">
+              Loading chart...
+            </div>
+          </template>
+        </ClientOnly>
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
+        <div v-for="status in statuses" :key="status.label" class="flex items-center gap-2 text-xs">
+          <span class="h-2.5 w-2.5 flex-shrink-0 rounded-sm" :style="{ backgroundColor: status.color }" />
+          <span class="text-slate-500">{{ status.label }}</span>
+          <span class="ml-auto text-slate-400">{{ percentOf(status.value) }}%</span>
+          <span class="w-5 text-right font-medium text-[#0F1F52]">{{ status.value }}</span>
+        </div>
+      </div>
+    </template>
   </DashboardPanelsPanelShell>
 </template>

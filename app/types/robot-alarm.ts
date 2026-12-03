@@ -23,9 +23,19 @@ export interface AlarmDashboardStats {
   criticalCount: number
   // Currently-active alarm counts grouped by areaId, sorted highest first.
   byZone: AlarmZoneCount[]
-  // Every currently-active alarm — one per device+alarm key, whichever
+  // Every currently-active alarm — one per device+alarmType key, whichever
   // status was reported most recently.
   activeAlarms: ActiveAlarmInfo[]
+  /**
+   * How many distinct AMRs currently carry at least one active alarm.
+   *
+   * Not activeAlarms.length: one robot can be carrying three at once, and
+   * "3 alarms" and "3 robots down" are very different things to read off
+   * a board.
+   */
+  affectedRobotCount: number
+  /** Their names, so the panel can say which without a second call. */
+  affectedRobotNames: string[]
 }
 
 export interface RobotAlarm {
