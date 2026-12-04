@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { Maximize2, Minimize2 } from 'lucide-vue-next'
+// Imported rather than written as a /path: this lives in app/assets, so
+// Vite has to see the reference to emit and fingerprint it. A bare URL
+// string would 404 in the built app.
+import bgLiveMap from '~/assets/images/bglivemap.png'
 
 definePageMeta({ layout: 'dashboard' })
 useHead({ title: 'Live Map — Ichii' })
@@ -78,17 +82,45 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
        nothing to spare. -->
   <div
     ref="shellRef"
-    class="animate-fade-in -m-4 flex flex-col bg-gradient-to-b from-[#EAF2FD] via-[#F4F8FE] to-[#EAF2FD] md:-m-6"
+    class="animate-fade-in -m-4 flex flex-col bg-[#0B2A6B] bg-cover bg-center bg-no-repeat md:-m-6"
+    :style="{ backgroundImage: `url(${bgLiveMap})` }"
     :class="isFullscreen
       ? 'h-screen overflow-hidden p-3'
       : 'p-4 md:p-6 xl:h-[calc(100vh-4rem)] xl:overflow-hidden'"
   >
     <div class="mb-3 flex shrink-0 items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-extrabold text-[#0F1F52]">Live Map</h1>
-        <p class="font-medium mt-1 text-sm text-slate-500">
-          Robot positions, alarms and bin status as they happen
-        </p>
+      <!-- The product's own banner, not a page title. This screen is left
+           on a wall, where what matters is which system is on the wall,
+           not which of its pages.
+
+           The mark is served as an image but the two lines are real text:
+           baked-in wording goes soft when the board is scaled up, and it
+           could not be set light on this dark backdrop. -->
+      <div class="flex items-center gap-3">
+        <!-- ICHII sits in a white block, as it does on the printed banner.
+             Its artwork is dark on an opaque white background — there is no
+             transparent version — so dropping it straight onto this dark
+             page would show a white rectangle anyway. Making that rectangle
+             deliberate reads as a panel instead of a mistake. -->
+        <div class="flex items-center rounded-lg bg-white px-3 py-2 shadow-sm">
+          <img src="/logoichii.png" alt="ICHII Co.,Ltd." class="h-12 w-auto">
+        </div>
+
+        <span class="h-9 w-px bg-white/25" />
+
+        <img
+          src="/ifactis-mark.png"
+          alt=""
+          class="h-11 w-auto drop-shadow"
+        >
+        <div class="leading-tight">
+          <p class="text-2xl font-extrabold tracking-tight text-white drop-shadow">
+            iFactiS Move X
+          </p>
+          <p class="mt-0.5 text-xs font-semibold tracking-wide text-sky-200/90">
+            AMR Fleet Management System
+          </p>
+        </div>
       </div>
 
       <div class="flex items-center gap-2">

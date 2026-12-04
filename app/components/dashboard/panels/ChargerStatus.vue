@@ -63,6 +63,7 @@ useRealtime(['robots', 'stock'], loadRobots)
     :standalone="props.standalone"
     :last="props.last"
     title="Charger Status"
+    :surface="props.standalone ? 'blue' : 'white'"
   >
     <template #icon>
       <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -78,12 +79,16 @@ useRealtime(['robots', 'stock'], loadRobots)
         {{ hubs.length }} Slots Total
       </span>
       <div v-else class="flex items-center gap-2">
-        <span class="whitespace-nowrap text-[11px] font-medium text-slate-400">{{ hubs.length }} slots</span>
+        <span class="whitespace-nowrap text-[11px] font-medium text-sky-200">{{ hubs.length }} slots</span>
         <DashboardPanelsPageStepper :page="page" :page-count="pageCount" @step="stepPage" />
       </div>
     </template>
 
-    <div v-if="hubs.length === 0" class="text-center text-xs text-slate-400" :class="props.standalone ? 'py-6' : 'mt-4'">
+    <div
+      v-if="hubs.length === 0"
+      class="text-center text-xs text-slate-400"
+      :class="props.standalone ? 'py-6' : 'mt-4'"
+    >
       {{ dashboardFilters.isMapTopologyResolved
         ? 'No charger areas on this map.'
         : 'Loading this map…' }}
@@ -118,7 +123,7 @@ useRealtime(['robots', 'stock'], loadRobots)
               {{ hub.unit ? 'Charging' : 'Standby' }}
             </span>
           </td>
-          <td class="py-1.5 text-right text-xs font-medium" :class="hub.unit ? 'text-[#0F1F52]' : 'text-slate-300'">
+          <td class="py-2 text-right text-xs font-medium" :class="hub.unit ? 'text-[#0F1F52]' : 'text-slate-300'">
             {{ hub.unit ?? '—' }}
           </td>
         </tr>

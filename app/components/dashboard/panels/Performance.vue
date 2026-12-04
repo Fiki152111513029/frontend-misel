@@ -193,6 +193,7 @@ watch(
     :standalone="props.standalone"
     :last="props.last"
     :title="props.standalone ? 'AMR Performance' : 'Performance'"
+    :surface="props.standalone ? 'blue' : 'white'"
   >
     <template #icon>
       <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -207,7 +208,10 @@ watch(
     </template>
 
     <template #badge>
-      <p class="whitespace-nowrap text-xs font-semibold text-slate-500">
+      <p
+        class="whitespace-nowrap text-xs font-semibold"
+        :class="props.standalone ? 'text-sky-200' : 'text-slate-500'"
+      >
         Total : {{ props.standalone ? fleetTotal : total }}
       </p>
     </template>

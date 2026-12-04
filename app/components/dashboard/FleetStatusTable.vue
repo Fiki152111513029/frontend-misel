@@ -80,6 +80,19 @@ const { page, pageCount, pagedItems: pagedRows, step: stepPage } = useAutoPager(
   { pageSize: COMPACT_PAGE_SIZE, intervalMs: props.compact ? 5000 : 0 },
 )
 
+/**
+ * The node a robot is standing nearest, or a dash.
+ *
+ * Published by the Factory Map, which is the only component holding both
+ * the topology and the live positions — RCS reports a robot's x and y
+ * and nothing else. Empty until that map has loaded its topology, which
+ * is why this reads as "-" for a moment on a cold page rather than
+ * shifting the column about.
+ */
+function locationOf(unitId: string): string {
+  return dashboardFilters.robotLocations.get(unitId) ?? "-"
+}
+
 function batteryColor(battery: number) {
   if (battery <= 20) return 'bg-red-500'
   if (battery <= 60) return 'bg-amber-400'
@@ -93,17 +106,17 @@ function batteryColor(battery: number) {
     v-if="props.compact"
     class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white"
   >
-    <!-- Matches PanelShell's card header by hand: this table predates that
-         component and renders its own chrome, so the two have to be kept
-         looking alike deliberately. -->
-    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#E6EEF9] bg-[#F5F9FF] px-4 py-3">
+    <!-- Matches PanelShell's blue-header card by hand: this table predates
+         that component and renders its own chrome, so the two have to be
+         kept looking alike deliberately. -->
+    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#0B2A6B] bg-[#0E3270] px-4 py-3">
       <div class="flex min-w-0 items-center gap-2">
         <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-[#2F6FED] text-white">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5v9H3.75zM7.5 16.5v2.25M16.5 16.5v2.25" />
           </svg>
         </span>
-        <p class="truncate text-sm font-bold tracking-tight text-[#0F1F52]">AMR Status</p>
+        <p class="truncate text-sm font-bold tracking-tight text-white">AMR Status</p>
       </div>
       <DashboardPanelsPageStepper :page="page" :page-count="pageCount" @step="stepPage" />
     </div>
@@ -113,13 +126,14 @@ function batteryColor(battery: number) {
         <thead>
           <tr class="border-b border-[#EEF3FB] text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             <th class="pb-2 font-semibold">AMR</th>
+            <th class="pb-2 font-semibold">Location</th>
             <th class="pb-2 font-semibold">Status</th>
             <th class="pb-2 text-right font-semibold">Battery</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="!loading && rows.length === 0">
-            <td colspan="3" class="py-6 text-center text-xs text-slate-400">
+            <td colspan="4" class="py-6 text-center text-xs text-slate-400">
               {{ dashboardFilters.isAreaResolved && dashboardFilters.areaNumber === null
                 ? 'This map has no area number'
                 : 'No robots found' }}
@@ -134,6 +148,9 @@ function batteryColor(battery: number) {
                  RCS speaks, the name is what the floor calls it. -->
             <td class="py-2 pr-2 text-xs font-bold text-[#0F1F52]">
               {{ row.name || row.unitId }}
+            </td>
+            <td class="py-2 pr-2 text-xs font-medium text-slate-600">
+              {{ locationOf(row.unitId) }}
             </td>
             <td class="py-2 pr-2">
               <span
@@ -157,7 +174,7 @@ function batteryColor(battery: number) {
       </table>
     </div>
 
-    <div class="flex flex-shrink-0 items-center gap-3 border-t border-[#E2E8F0] px-4 py-2.5 text-[11px] font-medium text-slate-500">
+    <div class="flex flex-shrink-0 items-center gap-3 border-t border-[#E6EEF9] bg-[#FAFCFF] px-4 py-2.5 text-[11px] font-medium text-slate-500">
       <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500" /> {{ summary.normal }} Normal</span>
       <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400" /> {{ summary.warning }} Warning</span>
       <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-red-500" /> {{ summary.error }} Error</span>

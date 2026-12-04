@@ -649,6 +649,54 @@ const robotMarkers = computed<RobotMarker[]>(() => {
     })
 })
 
+// Placed after liveRobots, not beside the other map watchers near the
+// top. watch() evaluates its source once while the component is being
+// set up, so a reference from up there reads liveRobots inside its
+// temporal dead zone and the page dies with "Cannot access
+// 'liveRobots' before initialization".
+/**
+ * Which node each robot is standing nearest, published for the panels.
+ *
+ * RCS reports a robot's x and y and nothing else — no node, no zone —
+ * so "Location" has to be worked out, and this is the only component that
+ * holds both the topology and the live positions.
+ *
+ * Driven by liveRobots, not by the tweened marker positions: the tween
+ * runs at 60fps and the answer only changes when a real reading lands.
+ * Nearest by straight-line distance, which is what the word means on a
+ * floor plan — a robot between two racks is reported at the nearer one.
+ */
+watch([liveRobots, namedNodes], () => {
+  const nodes = namedNodes.value
+  const areaNumber = selectedMap.value?.areaNumber
+  if (nodes.length === 0 || areaNumber == null) {
+    dashboardFilters.setRobotLocations(new Map())
+    return
+  }
+
+  const locations = new Map<string, string>()
+  for (const robot of liveRobots.value) {
+    if (robot.areaId !== areaNumber) continue
+    if (robot.positionX == null || robot.positionY == null) continue
+
+    let nearest: string | null = null
+    let nearestDistance = Infinity
+    for (const node of nodes) {
+      const dx = node.x - robot.positionX
+      const dy = node.y - robot.positionY
+      // Squared distance: the square root would be the same comparison
+      // with an extra call per node per robot.
+      const distance = dx * dx + dy * dy
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearest = node.content
+      }
+    }
+    if (nearest) locations.set(robot.amrDeviceSerialNo, nearest)
+  }
+  dashboardFilters.setRobotLocations(locations)
+}, { deep: true })
+
 // Which Trolley Task each robot is currently carrying out (PENDING/
 // IN_PROGRESS only) — `carrying` is what's physically on the trolley right
 // now (see ActiveTrolleyActivityByRobot), not the trolley's own live

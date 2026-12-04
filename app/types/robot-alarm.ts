@@ -13,6 +13,8 @@ export interface ActiveAlarmInfo {
   alarmDesc: string | null
   alarmGrade: number | null
   areaId: number | null
+  /** ISO. When we received the event that set this alarm's current state. */
+  receivedAt: string
 }
 
 export interface AlarmDashboardStats {
