@@ -34,6 +34,8 @@ export const useDashboardFiltersStore = defineStore('dashboard-filters', () => {
   // by areaId (Charger Status, Request Queue) scope themselves with this,
   // since a Charger Area / pickup code carries no areaId of its own.
   const mapLocationCodes = ref<Set<string>>(new Set())
+  // Device serial -> the node that robot is nearest. See setRobotLocations.
+  const robotLocations = ref<Map<string, string>>(new Map())
   // False until the selected map's topology JSON has actually loaded.
   // Panels wait for it, otherwise they would filter against an empty set
   // and briefly claim the map has nothing on it.
@@ -46,12 +48,27 @@ export const useDashboardFiltersStore = defineStore('dashboard-filters', () => {
     // The previous map's nodes must not leak into the new one while its
     // topology is still loading.
     mapLocationCodes.value = new Set()
+    robotLocations.value = new Map()
     isMapTopologyResolved.value = false
   }
 
   function setMapLocationCodes(codes: Set<string>, topologyLoaded: boolean) {
     mapLocationCodes.value = codes
     isMapTopologyResolved.value = topologyLoaded
+  }
+
+  /**
+   * Which node each robot is standing nearest, keyed by device serial.
+   *
+   * Published by the Factory Map because only it has both halves: the
+   * topology's node coordinates and the robots' live positions. RCS
+   * reports neither a node nor a zone for a robot — only x and y — so
+   * this is the only place the two can be put together, and the panels
+   * that want to print a location read it from here rather than each
+   * working it out again.
+   */
+  function setRobotLocations(locations: Map<string, string>) {
+    robotLocations.value = locations
   }
 
   // No maps exist at all — resolved, but with nothing to scope to.
@@ -85,8 +102,10 @@ export const useDashboardFiltersStore = defineStore('dashboard-filters', () => {
     mapName,
     isAreaResolved,
     mapLocationCodes,
+    robotLocations,
     isMapTopologyResolved,
     setArea,
+    setRobotLocations,
     setMapLocationCodes,
     isOnCurrentMap,
     markAreaResolvedWithoutMap,

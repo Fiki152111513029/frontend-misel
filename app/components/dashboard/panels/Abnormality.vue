@@ -22,6 +22,15 @@ const { fetchDashboardStats } = useRobotAlarms()
 
 const MAX_ALARMS_SHOWN_PER_ZONE = 3
 interface ZoneAlarmEntry { deviceNum: string, alarmType: number | null, alarmDesc: string }
+
+/** One line of the flat list the board shows: what, on which AMR, how long ago. */
+interface AlarmLine {
+  key: string
+  device: string
+  desc: string
+  grade: number | null
+  receivedAt: string
+}
 interface ZoneError { label: string, percent: number, alarms: ZoneAlarmEntry[], moreCount: number }
 const zones = ref<ZoneError[]>([])
 
@@ -32,6 +41,32 @@ const zones = ref<ZoneError[]>([])
 // map on screen. The server's figure is still the right one for a
 // site-wide view, which is why it is sent.
 const affectedRobots = ref<string[]>([])
+// The flat list, newest first — what Live Map shows instead of the
+// per-zone bars. The bars answer "where is it worst", which is a question
+// for the Dashboard; a board is read for "what is wrong right now".
+const alarmLines = ref<AlarmLine[]>([])
+// Ticks so "2 min ago" keeps up without re-asking the server. One second
+// is finer than the text ever needs, but it costs nothing and means the
+// first minute does not sit on "just now" for 59 seconds.
+const now = ref(Date.now())
+let agoTimer: ReturnType<typeof setInterval> | null = null
+
+function timeAgo(iso: string): string {
+  const seconds = Math.max(0, Math.round((now.value - new Date(iso).getTime()) / 1000))
+  if (seconds < 60) return 'baru saja'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min lalu`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} jam lalu`
+  return `${Math.floor(hours / 24)} hari lalu`
+}
+
+/** Red for an Emergency (RCS grade 3), amber for an Alert, grey otherwise. */
+function dotColor(grade: number | null): string {
+  if (grade === 3) return 'bg-red-500'
+  if (grade === 2) return 'bg-amber-400'
+  return 'bg-slate-300'
+}
 
 async function loadAlarmStats() {
   const stats = await fetchDashboardStats()
@@ -49,6 +84,18 @@ async function loadAlarmStats() {
     if (name) names.add(name)
   }
   affectedRobots.value = [...names].sort()
+
+  alarmLines.value = stats.activeAlarms
+    .filter(alarm => alarm.areaId === areaNumber)
+    .slice()
+    .sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime())
+    .map((alarm, index) => ({
+      key: `${alarm.deviceName ?? alarm.deviceNum ?? '?'}-${alarm.alarmType ?? '?'}-${index}`,
+      device: alarm.deviceName ?? alarm.deviceNum ?? '-',
+      desc: alarm.alarmDesc ?? 'Alarm',
+      grade: alarm.alarmGrade,
+      receivedAt: alarm.receivedAt,
+    }))
 
   zones.value = byZone.slice(0, 5).map((zone) => {
     const alarmsInZone = stats.activeAlarms.filter(alarm => alarm.areaId === zone.areaId)
@@ -84,7 +131,33 @@ const { page, pageCount, pagedItems: pagedZones, step: stepPage } = useAutoPager
   },
 )
 
-onMounted(loadAlarmStats)
+// The flat list has its own pager, because it is a different list with a
+// different length — four alarms in one zone is one page of bars but two
+// pages of lines.
+const LINES_PER_PAGE = 4
+const {
+  page: linePage,
+  pageCount: linePageCount,
+  pagedItems: pagedLines,
+  step: stepLinePage,
+} = useAutoPager(alarmLines, {
+  pageSize: props.standalone ? LINES_PER_PAGE : Number.MAX_SAFE_INTEGER,
+  intervalMs: props.standalone ? 5000 : 0,
+})
+
+onMounted(() => {
+  void loadAlarmStats()
+  if (props.standalone) {
+    agoTimer = setInterval(() => {
+      now.value = Date.now()
+    }, 1000)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (agoTimer) clearInterval(agoTimer)
+  agoTimer = null
+})
 useRealtime('alarms', loadAlarmStats)
 watch(() => dashboardFilters.areaNumber, loadAlarmStats)
 </script>
@@ -112,7 +185,12 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
       <svg v-if="!props.standalone" class="h-5 w-5 text-red-500" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
       </svg>
-      <DashboardPanelsPageStepper v-else :page="page" :page-count="pageCount" @step="stepPage" />
+      <DashboardPanelsPageStepper
+        v-else
+        :page="linePage"
+        :page-count="linePageCount"
+        @step="stepLinePage"
+      />
     </template>
 
     <!-- How many robots are affected, before the per-zone breakdown.
@@ -149,7 +227,43 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
       </div>
     </div>
 
-    <div v-if="zones.length === 0" class="text-center text-xs text-slate-400" :class="props.standalone ? 'py-6' : 'mt-4'">
+    <!-- Live Map: the headline count, then what is actually wrong, newest
+         first. The per-zone bars stay on the Dashboard, where there is
+         room to read them. -->
+    <template v-if="props.standalone">
+      <div class="mb-2 flex items-baseline justify-between border-b border-[#F3F7FD] pb-2">
+        <p class="text-sm font-bold text-[#0F1F52]">
+          Total : {{ alarmLines.length }}
+        </p>
+        <p class="text-sm font-bold text-red-600">
+          {{ zones[0]?.percent ?? 0 }}%
+        </p>
+      </div>
+
+      <p v-if="alarmLines.length === 0" class="py-4 text-center text-xs text-slate-400">
+        {{ dashboardFilters.areaNumber === null
+          ? 'Peta ini belum punya area number.'
+          : 'Tidak ada alarm aktif.' }}
+      </p>
+
+      <ul v-else class="space-y-2">
+        <li
+          v-for="line in pagedLines"
+          :key="line.key"
+          class="flex items-center gap-2 text-[11px]"
+        >
+          <span class="h-2 w-2 flex-shrink-0 rounded-full" :class="dotColor(line.grade)" />
+          <span class="min-w-0 flex-1 truncate font-medium text-slate-600">
+            {{ line.desc }} — {{ line.device }}
+          </span>
+          <span class="flex-shrink-0 font-medium text-slate-400">
+            {{ timeAgo(line.receivedAt) }}
+          </span>
+        </li>
+      </ul>
+    </template>
+
+    <div v-else-if="zones.length === 0" class="text-center text-xs text-slate-400" :class="props.standalone ? 'py-6' : 'mt-4'">
       {{ dashboardFilters.areaNumber === null
         ? 'This map has no area number, so no alarms are linked to it.'
         : 'No active alarms on this map right now.' }}

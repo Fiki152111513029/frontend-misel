@@ -159,6 +159,7 @@ watch(
     :standalone="props.standalone"
     :last="props.last"
     :title="props.standalone ? 'AMR Request Queue' : 'Request Queue'"
+    :surface="props.standalone ? 'blue' : 'white'"
   >
     <template #icon>
       <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -167,17 +168,31 @@ watch(
     </template>
 
     <template #badge>
-      <span class="whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
+      <!-- No pill behind it on the blue header: a grey chip there reads
+           as a button nobody can press. Plain text, coloured to suit
+           whichever header it is sitting on. -->
+      <span
+        class="whitespace-nowrap text-xs font-semibold"
+        :class="props.standalone ? 'text-sky-200' : 'text-slate-500'"
+      >
         {{ pendingTotal }} Pending
       </span>
     </template>
 
-    <div v-if="requests.length === 0" class="text-center text-xs text-slate-400" :class="props.standalone ? 'py-6' : 'mt-4'">
+    <div
+      v-if="requests.length === 0"
+      class="text-center text-xs text-slate-400"
+      :class="props.standalone ? 'py-6' : 'mt-4'"
+    >
       {{ dashboardFilters.isMapTopologyResolved
         ? 'Nothing waiting on this map right now.'
         : 'Loading this map…' }}
     </div>
-    <div v-else class="divide-y divide-[#E2E8F0]" :class="props.standalone ? '-my-1' : 'mt-3'">
+    <div
+      v-else
+      class="divide-y divide-[#E2E8F0]"
+      :class="props.standalone ? '-my-1' : 'mt-3'"
+    >
       <div v-for="request in requests" :key="request.id" class="flex items-center gap-3 py-3">
         <!-- The icon says where the row came from: a crate for a Trolley
              activity, a sheet for a Custom Task. Amber overrides both when

@@ -28,9 +28,25 @@ const props = withDefaults(
      * other panel stays blue, which is what makes the red mean anything.
      */
     tone?: 'default' | 'alert'
+    /**
+     * "blue" gives the card a dark header strip; its body stays white
+     * either way.
+     *
+     * Only the header, because the body is where the numbers are read.
+     * White behind them keeps the contrast the rest of the dashboard
+     * already has, and means a panel can be read at a glance from across
+     * the room rather than squinted at.
+     *
+     * A prop rather than something derived from `standalone`, because not
+     * every standalone panel wants it: the alarm card keeps its red
+     * header, where the colour is a warning rather than decoration.
+     */
+    surface?: 'white' | 'blue'
   }>(),
-  { standalone: false, last: false, tone: 'default' },
+  { standalone: false, last: false, tone: 'default', surface: 'white' },
 )
+
+const isBlue = computed(() => props.surface === 'blue')
 </script>
 
 <template>
@@ -48,7 +64,9 @@ const props = withDefaults(
       class="flex flex-shrink-0 items-center justify-between gap-2 border-b px-4 py-3"
       :class="props.tone === 'alert'
         ? 'border-red-100 bg-red-50/70'
-        : 'border-[#E6EEF9] bg-[#F5F9FF]'"
+        : isBlue
+          ? 'border-[#0B2A6B] bg-[#0E3270]'
+          : 'border-[#E6EEF9] bg-[#F5F9FF]'"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span
@@ -59,7 +77,11 @@ const props = withDefaults(
         </span>
         <p
           class="truncate text-sm font-bold tracking-tight"
-          :class="props.tone === 'alert' ? 'text-red-600' : 'text-[#0F1F52]'"
+          :class="props.tone === 'alert'
+            ? 'text-red-600'
+            : isBlue
+              ? 'text-white'
+              : 'text-[#0F1F52]'"
         >
           {{ props.title }}
         </p>
