@@ -139,6 +139,12 @@ async function save() {
           what the Checking Area board shows after the line's name.
         </p>
         <p class="mt-1 text-xs leading-relaxed text-slate-500">
+          This is the factory-wide wording — what a group says when it has
+          not been given its own. A line that calls its sides something
+          else overrides any of the four under Customize Control Task,
+          where the buttons are switched on.
+        </p>
+        <p class="mt-1 text-xs leading-relaxed text-slate-500">
           Each one is its own setting, so renaming "RH" on a request button
           leaves the running button alone. Wording only: still four
           buttons, still their colours, and nothing already stored changes.

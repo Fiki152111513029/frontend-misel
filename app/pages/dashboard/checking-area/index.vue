@@ -4,11 +4,7 @@ import type { BinStatus, CheckingAreaRow } from '~/types/checking-area'
 import type { WarehouseNotice } from '~/composables/useRealtime'
 import type { LineStatus } from '~/types/line-status'
 import { clearLineStatus, fetchLineStatuses } from '~/services/line-status.service'
-import {
-  isLineStatusActionable,
-  lineStatusBoardText,
-  lineStatusColor,
-} from '~/utils/lineStatus'
+import { isLineStatusActionable, lineStatusColor } from '~/utils/lineStatus'
 import {
   isWarehouseNoticeActionable,
   isWarehouseNoticeUrgent,
@@ -218,15 +214,6 @@ async function correct(status: BinStatus) {
 // ready. The wording is an admin setting so it can be said the way the
 // people using it say it — see App Settings.
 const { settings, load: loadSettings, binLabel } = useAppSettings()
-// The admin's wording for each of the four buttons, passed to the
-// line-status helpers so a rename in Settings lands here without a
-// release. The board says exactly what the button that raised it says.
-const lineLabels = computed(() => ({
-  RUNNING_LH: settings.value['line.label.runningLh'],
-  RUNNING_RH: settings.value['line.label.runningRh'],
-  CHANGE_LH: settings.value['line.label.changeLh'],
-  CHANGE_RH: settings.value['line.label.changeRh'],
-}))
 onMounted(() => loadSettings())
 useRealtime('settings', () => loadSettings({ force: true }))
 
@@ -334,8 +321,13 @@ const legend = computed(() => {
         class="flex items-center gap-3 rounded-xl px-4 py-3 shadow-sm"
         :style="{ backgroundColor: lineStatusColor(status.kind) }"
       >
+        <!-- The line name is added here, not sent in `label`: the board
+             watches every line at once, so the button's own wording would
+             not say whose it is. The wording itself comes from the server
+             already resolved, because a group names its own buttons and
+             this page cannot read control tasks to find out. -->
         <p class="min-w-0 flex-1 break-words text-center text-sm font-extrabold uppercase leading-tight tracking-wide text-white sm:text-base">
-          {{ lineStatusBoardText(status.groupName, status.kind, lineLabels) }}
+          {{ status.groupName }} {{ status.label }}
         </p>
         <span class="shrink-0 text-[11px] font-semibold text-white/80">
           {{ noticeTime(status.at) }}

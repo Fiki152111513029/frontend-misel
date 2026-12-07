@@ -32,6 +32,15 @@ export interface MyControlTask {
    * groupColor; the picker shows them if any one member says so.
    */
   lineStatusEnabled: boolean
+  /**
+   * What this group's four buttons say. Null on all four means the group
+   * never set its own and uses the App Settings wording. Repeated across
+   * the group like groupColor; the picker takes the first filled in.
+   */
+  lineLabelRunningLh: string | null
+  lineLabelRunningRh: string | null
+  lineLabelChangeLh: string | null
+  lineLabelChangeRh: string | null
   route: string[]
   modelProcessCode: string
 }

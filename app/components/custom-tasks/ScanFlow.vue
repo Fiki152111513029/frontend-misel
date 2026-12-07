@@ -8,9 +8,11 @@ import {
   LINE_STATUS_KINDS,
   lineStatusButtonLabel,
   lineStatusColor,
+  resolveLineLabels,
 } from '~/utils/lineStatus'
 import type { CustomTaskPreview, MyControlTask } from '~/types/custom-task'
 import type { LineStatusKind } from '~/types/line-status'
+import type { LineStatusLabels } from '~/utils/lineStatus'
 
 // Two steps: pick one of the tasks registered to you, confirm what it
 // resolves to, send it.
@@ -23,11 +25,12 @@ import type { LineStatusKind } from '~/types/line-status'
 // The lookup is read-only; submit is the single call that reaches RCS
 // (/ics/taskOrder/addTask).
 const toast = useToast()
-// The admin's words for the two harness sides. Loaded here rather than
-// taken as a prop: this component is mounted on its own page, and the
-// labels are wanted by both the buttons and the toast they raise.
+// What the four buttons say for a group that has set no wording of its
+// own. Loaded here rather than taken as a prop: this component is mounted
+// on its own page, and the labels are wanted by both the buttons and the
+// toast they raise.
 const { settings: appSettings, load: loadAppSettings } = useAppSettings()
-const lineLabels = computed(() => ({
+const defaultLineLabels = computed(() => ({
   RUNNING_LH: appSettings.value['line.label.runningLh'],
   RUNNING_RH: appSettings.value['line.label.runningRh'],
   CHANGE_LH: appSettings.value['line.label.changeLh'],
@@ -104,13 +107,21 @@ interface TaskGroup {
    */
   rawName: string | null
   color: string
+  /**
+   * What this group's four buttons say — its own wording where it set
+   * any, the App Settings wording everywhere else.
+   */
+  labels: LineStatusLabels
   /** Any member switching the four line buttons on turns them on here. */
   lineStatus: boolean
   tasks: MyControlTask[]
 }
 
-const groupedTasks = computed(() => {
-  const groups: TaskGroup[] = []
+/** As above, before the wording is folded in over the whole group. */
+type UnlabelledGroup = Omit<TaskGroup, 'labels'>
+
+const groupedTasks = computed<TaskGroup[]>(() => {
+  const groups: UnlabelledGroup[] = []
   for (const task of myTasks.value) {
     const rawName = task.groupName?.trim() || null
     const name = rawName || 'Other'
@@ -134,7 +145,13 @@ const groupedTasks = computed(() => {
       })
     }
   }
-  return groups
+  // Folded in once the group is whole rather than task by task: the
+  // rule is "first member that filled this in", and that cannot be
+  // decided while members are still arriving.
+  return groups.map(group => ({
+    ...group,
+    labels: resolveLineLabels(group.tasks, defaultLineLabels.value),
+  }))
 })
 
 /**
@@ -225,12 +242,15 @@ async function pressLineStatus(
   // v-if to narrow it, which it does not do through an event handler.
   groupName: string | null,
   kind: LineStatusKind,
+  // Passed in rather than looked up again: the toast has to read as the
+  // button that was pressed, and the group already worked that out.
+  labels: LineStatusLabels,
 ) {
   if (!groupName || pendingLineStatus.value) return
   pendingLineStatus.value = `${groupName}:${kind}`
   try {
     await raiseLineStatus({ groupName, kind })
-    toast.success(`${groupName} — ${lineStatusButtonLabel(kind, lineLabels)}`)
+    toast.success(`${groupName} — ${lineStatusButtonLabel(kind, labels)}`)
   } catch (e) {
     toast.error(
       e instanceof ApiError ? e.message : 'Gagal mengirim status line',
@@ -425,9 +445,9 @@ async function handleSubmit() {
                 class="rounded-xl px-3 py-3 text-center text-[13px] font-extrabold uppercase leading-tight tracking-wide text-white shadow-sm transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                 :style="{ backgroundColor: lineStatusColor(kind) }"
                 :disabled="pendingLineStatus !== null"
-                @click="pressLineStatus(group.rawName, kind)"
+                @click="pressLineStatus(group.rawName, kind, group.labels)"
               >
-                {{ lineStatusButtonLabel(kind, lineLabels) }}
+                {{ lineStatusButtonLabel(kind, group.labels) }}
               </button>
             </div>
           </div>

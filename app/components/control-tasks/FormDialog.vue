@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { ControlTask, CreateControlTaskInput } from '~/types/control-task'
+import { LINE_STATUS_KINDS, resolveLineLabels } from '~/utils/lineStatus'
+import type { LineStatusLabels } from '~/utils/lineStatus'
 
 interface Props {
   modelValue: boolean
@@ -29,18 +31,40 @@ const { production, warehouse, fetchRouteOptions } = useRouteOptions()
 const { items: users, fetchUsers } = useUsers()
 const activeUsers = computed(() => users.value.filter(user => user.isActive))
 
-// The checkbox below promises four named buttons, so it has to name them
-// the way Settings does — spelling them out here would go stale the first
-// time someone renames one, and the admin reading this box is often the
-// same person who just renamed it.
+// What the four buttons say when a group sets no wording of its own.
+// The boxes below are empty by default and show these as placeholders, so
+// an admin can see what the group says now before changing it.
 const { settings: appSettings, load: loadAppSettings } = useAppSettings()
+const defaultLineLabels = computed<LineStatusLabels>(() => ({
+  RUNNING_LH: appSettings.value['line.label.runningLh'],
+  RUNNING_RH: appSettings.value['line.label.runningRh'],
+  CHANGE_LH: appSettings.value['line.label.changeLh'],
+  CHANGE_RH: appSettings.value['line.label.changeRh'],
+}))
+
+const lineLabelRunningLh = ref('')
+const lineLabelRunningRh = ref('')
+const lineLabelChangeLh = ref('')
+const lineLabelChangeRh = ref('')
+
+// Exactly what the picker will draw, worked out by the same function it
+// uses — so the preview under the checkbox cannot promise one thing and
+// the button say another.
+const effectiveLineLabels = computed(() =>
+  resolveLineLabels(
+    [
+      {
+        lineLabelRunningLh: lineLabelRunningLh.value,
+        lineLabelRunningRh: lineLabelRunningRh.value,
+        lineLabelChangeLh: lineLabelChangeLh.value,
+        lineLabelChangeRh: lineLabelChangeRh.value,
+      },
+    ],
+    defaultLineLabels.value,
+  ),
+)
 const lineButtonNames = computed(() =>
-  [
-    appSettings.value['line.label.runningLh'],
-    appSettings.value['line.label.runningRh'],
-    appSettings.value['line.label.changeLh'],
-    appSettings.value['line.label.changeRh'],
-  ].join(', '),
+  LINE_STATUS_KINDS.map(kind => effectiveLineLabels.value[kind]).join(', '),
 )
 
 const code = ref('')
@@ -73,6 +97,10 @@ function resetFields() {
   name.value = props.controlTask?.name ?? ''
   modelCodeProcessId.value = props.controlTask?.modelCodeProcessId ?? ''
   groupName.value = props.controlTask?.groupName ?? ''
+  lineLabelRunningLh.value = props.controlTask?.lineLabelRunningLh ?? ''
+  lineLabelRunningRh.value = props.controlTask?.lineLabelRunningRh ?? ''
+  lineLabelChangeLh.value = props.controlTask?.lineLabelChangeLh ?? ''
+  lineLabelChangeRh.value = props.controlTask?.lineLabelChangeRh ?? ''
   colorCode.value = props.controlTask?.colorCode ?? ''
   groupColor.value = props.controlTask?.groupColor ?? ''
   lineStatusEnabled.value = props.controlTask?.lineStatusEnabled ?? false
@@ -159,6 +187,13 @@ function handleSubmit() {
     colorCode: colorCode.value.trim() || null,
     groupColor: groupColor.value.trim() || null,
     lineStatusEnabled: lineStatusEnabled.value,
+    // Null, not "", when a box is left empty: null is what the whole
+    // stack reads as "use the App Settings wording", and an empty string
+    // stored instead would be a real override that says nothing.
+    lineLabelRunningLh: lineLabelRunningLh.value.trim() || null,
+    lineLabelRunningRh: lineLabelRunningRh.value.trim() || null,
+    lineLabelChangeLh: lineLabelChangeLh.value.trim() || null,
+    lineLabelChangeRh: lineLabelChangeRh.value.trim() || null,
     modelCodeProcessId: modelCodeProcessId.value,
     route: route.value,
     isActive: isActive.value,
@@ -250,8 +285,47 @@ const selectClass
           <span class="font-semibold">{{ lineButtonNames }}</span>. Pressing
           one announces it on the Checking Area board. Setting it on any one
           task in the group is enough; leave it off and the group has no
-          such buttons. What the four say is reworded in Settings.
+          such buttons.
         </p>
+
+        <!-- Only once the buttons are actually on. Four more boxes on a
+             form this long is a real cost, and a group that shows no such
+             buttons has nothing to name. -->
+        <div v-if="lineStatusEnabled" class="mt-3 space-y-2 border-t border-dashed border-[#CBD5E1] pt-3">
+          <p class="text-xs font-semibold text-[#0F1F52]">
+            What this group calls them
+          </p>
+          <p class="text-xs leading-relaxed text-slate-500">
+            Leave a box empty and that button keeps the factory-wide
+            wording shown in it. Fill it in and this group alone says
+            something else — useful where one line runs LH and RH and the
+            next runs a tow. The Checking Area board and the confirmation
+            the operator gets both follow whatever is typed here.
+          </p>
+
+          <div class="grid gap-2 sm:grid-cols-2">
+            <UiBaseInput
+              v-model="lineLabelRunningLh"
+              :placeholder="defaultLineLabels.RUNNING_LH"
+              :disabled="submitting"
+            />
+            <UiBaseInput
+              v-model="lineLabelRunningRh"
+              :placeholder="defaultLineLabels.RUNNING_RH"
+              :disabled="submitting"
+            />
+            <UiBaseInput
+              v-model="lineLabelChangeLh"
+              :placeholder="defaultLineLabels.CHANGE_LH"
+              :disabled="submitting"
+            />
+            <UiBaseInput
+              v-model="lineLabelChangeRh"
+              :placeholder="defaultLineLabels.CHANGE_RH"
+              :disabled="submitting"
+            />
+          </div>
+        </div>
       </div>
 
       <div class="space-y-1.5">
