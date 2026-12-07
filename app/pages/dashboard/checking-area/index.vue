@@ -218,6 +218,15 @@ async function correct(status: BinStatus) {
 // ready. The wording is an admin setting so it can be said the way the
 // people using it say it — see App Settings.
 const { settings, load: loadSettings, binLabel } = useAppSettings()
+// The admin's wording for each of the four buttons, passed to the
+// line-status helpers so a rename in Settings lands here without a
+// release. The board says exactly what the button that raised it says.
+const lineLabels = computed(() => ({
+  RUNNING_LH: settings.value['line.label.runningLh'],
+  RUNNING_RH: settings.value['line.label.runningRh'],
+  CHANGE_LH: settings.value['line.label.changeLh'],
+  CHANGE_RH: settings.value['line.label.changeRh'],
+}))
 onMounted(() => loadSettings())
 useRealtime('settings', () => loadSettings({ force: true }))
 
@@ -326,7 +335,7 @@ const legend = computed(() => {
         :style="{ backgroundColor: lineStatusColor(status.kind) }"
       >
         <p class="min-w-0 flex-1 break-words text-center text-sm font-extrabold uppercase leading-tight tracking-wide text-white sm:text-base">
-          {{ lineStatusBoardText(status.groupName, status.kind) }}
+          {{ lineStatusBoardText(status.groupName, status.kind, lineLabels) }}
         </p>
         <span class="shrink-0 text-[11px] font-semibold text-white/80">
           {{ noticeTime(status.at) }}

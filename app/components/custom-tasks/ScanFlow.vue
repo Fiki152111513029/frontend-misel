@@ -23,6 +23,18 @@ import type { LineStatusKind } from '~/types/line-status'
 // The lookup is read-only; submit is the single call that reaches RCS
 // (/ics/taskOrder/addTask).
 const toast = useToast()
+// The admin's words for the two harness sides. Loaded here rather than
+// taken as a prop: this component is mounted on its own page, and the
+// labels are wanted by both the buttons and the toast they raise.
+const { settings: appSettings, load: loadAppSettings } = useAppSettings()
+const lineLabels = computed(() => ({
+  RUNNING_LH: appSettings.value['line.label.runningLh'],
+  RUNNING_RH: appSettings.value['line.label.runningRh'],
+  CHANGE_LH: appSettings.value['line.label.changeLh'],
+  CHANGE_RH: appSettings.value['line.label.changeRh'],
+}))
+onMounted(() => loadAppSettings())
+useRealtime('settings', () => loadAppSettings({ force: true }))
 const { lookupCustomTask, releaseCustomTask, cancelReleasedTask } = useCustomTasks()
 const { hasPermission } = useAuth()
 const queue = useCustomTaskQueueStore()
@@ -218,7 +230,7 @@ async function pressLineStatus(
   pendingLineStatus.value = `${groupName}:${kind}`
   try {
     await raiseLineStatus({ groupName, kind })
-    toast.success(`${groupName} — ${lineStatusButtonLabel(kind)}`)
+    toast.success(`${groupName} — ${lineStatusButtonLabel(kind, lineLabels)}`)
   } catch (e) {
     toast.error(
       e instanceof ApiError ? e.message : 'Gagal mengirim status line',
@@ -415,7 +427,7 @@ async function handleSubmit() {
                 :disabled="pendingLineStatus !== null"
                 @click="pressLineStatus(group.rawName, kind)"
               >
-                {{ lineStatusButtonLabel(kind) }}
+                {{ lineStatusButtonLabel(kind, lineLabels) }}
               </button>
             </div>
           </div>
