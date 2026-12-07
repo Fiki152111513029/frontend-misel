@@ -15,13 +15,18 @@ export function warehouseNoticeText(notice: WarehouseNotice): string {
     case 'pickup-held':
       return `"${who}" meminta rak kosong tapi rak belum ready, segera siapkan rak kosong di titik "${node}"`
     case 'pickup-running':
-      return `"${amr}" menuju titik "${node}" di warehouse untuk mengambil rak kosong`
+      // Who asked comes first. Several lines call for an empty rack at the
+      // same warehouse point, so "AMR-2 is on its way" on its own leaves
+      // the warehouse guessing whose rack it is about to take.
+      return `"${who}" mengirim "${amr}" menuju titik "${node}" di warehouse untuk mengambil rak kosong`
     case 'drop-held':
       return `"${who}" akan mengirim rak finish good ke "${node}" di warehouse namun masih ada rak kosong di sana`
     case 'drop-running':
       return `"${amr}" menuju titik "${node}" di warehouse membawa rak finish good`
     case 'drop-done':
-      return `Finish Good Ready — rak finish good sudah diletakkan di titik "${node}"`
+      // Same reason: the rack that just landed belongs to a line, and the
+      // warehouse has to know which one before it can be handled.
+      return `Finish Good Ready — rak finish good dari "${who}" sudah diletakkan di titik "${node}"`
   }
 }
 

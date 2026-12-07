@@ -35,41 +35,43 @@ export function lineStatusColor(kind: LineStatusKind): string {
 }
 
 /**
+ * What each button says, as the admin has set it in App Settings.
+ *
+ * One entry per button rather than one per side, so renaming the request
+ * button does not drag the running button along with it. Passed in rather
+ * than read here, because this file is a plain helper with no access to
+ * the settings store.
+ */
+export type LineStatusLabels = Record<LineStatusKind, string>
+
+/**
  * What the button says in Custom Task.
  *
  * No line name in it: the group heading directly above already says which
  * line this is, and repeating it costs a third line of wrapped text on a
  * phone where the buttons sit two to a row.
  */
-const BUTTON_LABEL: Record<LineStatusKind, string> = {
-  RUNNING_LH: 'SAAT INI RUNNING LH',
-  RUNNING_RH: 'SAAT INI RUNNING RH',
-  CHANGE_LH: 'REQUEST GANTI LH',
-  CHANGE_RH: 'REQUEST GANTI RH',
-}
-
-export function lineStatusButtonLabel(kind: LineStatusKind): string {
-  return BUTTON_LABEL[kind]
+export function lineStatusButtonLabel(
+  kind: LineStatusKind,
+  labels: LineStatusLabels,
+): string {
+  return labels[kind]
 }
 
 /**
  * What it reads as on the Checking Area board.
  *
  * The line name IS in this one, and has to be: Checking Area watches every
- * line at once, so "SEDANG RUNNING LH" on its own would not say whose.
+ * line at once, so the label on its own would not say whose. The label
+ * itself is the same one the button carries, so the board can never end
+ * up calling a side something the button does not.
  */
-const BOARD_PHRASE: Record<LineStatusKind, string> = {
-  RUNNING_LH: 'SEDANG RUNNING LH',
-  RUNNING_RH: 'SEDANG RUNNING RH',
-  CHANGE_LH: 'REQUEST GANTI LH',
-  CHANGE_RH: 'REQUEST GANTI RH',
-}
-
 export function lineStatusBoardText(
   groupName: string,
   kind: LineStatusKind,
+  labels: LineStatusLabels,
 ): string {
-  return `${groupName} ${BOARD_PHRASE[kind]}`
+  return `${groupName} ${labels[kind]}`
 }
 
 /**

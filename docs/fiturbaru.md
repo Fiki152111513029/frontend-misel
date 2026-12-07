@@ -1,0 +1,2 @@
+digambar kedua apakah saya bisa mengcustumize button tersebut contoh 
+SAAT INI RUNNING LH Bisa saya ganti SAAT INI RUNNING CHA bisa saya custom ke CHA tidak hanya button ini saja SAAT INI RUNNING LH button lain juga dan notifikasi yang masuk ke juga menyesuaikan perubahannya apakah bisa seperti itu 

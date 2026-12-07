@@ -13,6 +13,10 @@ const DEFAULTS: AppSettings = {
   'bin.label.full': 'Rak Kosong Ready',
   'bin.label.empty': 'Rak Kosong Belum Ready',
   'bin.label.finishGood': 'Finish Good Ready',
+  'line.label.runningLh': 'SAAT INI RUNNING LH',
+  'line.label.runningRh': 'SAAT INI RUNNING RH',
+  'line.label.changeLh': 'REQUEST GANTI LH',
+  'line.label.changeRh': 'REQUEST GANTI RH',
 }
 
 export function useAppSettings() {

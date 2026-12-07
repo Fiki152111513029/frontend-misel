@@ -29,6 +29,20 @@ const { production, warehouse, fetchRouteOptions } = useRouteOptions()
 const { items: users, fetchUsers } = useUsers()
 const activeUsers = computed(() => users.value.filter(user => user.isActive))
 
+// The checkbox below promises four named buttons, so it has to name them
+// the way Settings does — spelling them out here would go stale the first
+// time someone renames one, and the admin reading this box is often the
+// same person who just renamed it.
+const { settings: appSettings, load: loadAppSettings } = useAppSettings()
+const lineButtonNames = computed(() =>
+  [
+    appSettings.value['line.label.runningLh'],
+    appSettings.value['line.label.runningRh'],
+    appSettings.value['line.label.changeLh'],
+    appSettings.value['line.label.changeRh'],
+  ].join(', '),
+)
+
 const code = ref('')
 const name = ref('')
 const groupName = ref('')
@@ -79,6 +93,7 @@ watch(
       fetchModelCodeProcesses({ limit: 100 })
       fetchRouteOptions()
       fetchUsers()
+      loadAppSettings()
     }
   },
   { immediate: true },
@@ -232,11 +247,10 @@ const selectClass
         <UiBaseCheckbox v-model="lineStatusEnabled" label="Line status buttons" />
         <p class="mt-1 text-xs text-slate-500">
           Adds four buttons below this group's tasks in Custom Task —
-          <span class="font-semibold">Saat Ini Running LH / RH</span> and
-          <span class="font-semibold">Request Ganti LH / RH</span>. Pressing
+          <span class="font-semibold">{{ lineButtonNames }}</span>. Pressing
           one announces it on the Checking Area board. Setting it on any one
           task in the group is enough; leave it off and the group has no
-          such buttons.
+          such buttons. What the four say is reworded in Settings.
         </p>
       </div>
 
