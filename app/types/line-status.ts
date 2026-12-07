@@ -16,6 +16,13 @@ export interface LineStatus {
   /** The Control Task group the line is known by, e.g. "WRL31". */
   groupName: string
   kind: LineStatusKind
+  /**
+   * What the button that raised this says, in that group's own wording.
+   *
+   * Resolved by the server: the board has no access to control tasks, so
+   * it cannot work out what a group calls its buttons on its own.
+   */
+  label: string
   /** Who pressed it. Null if that operator has since been removed. */
   raisedBy: string | null
   at: string

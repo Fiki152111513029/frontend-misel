@@ -25,6 +25,14 @@ export interface ControlTask {
    * for the whole group, the same way groupColor works.
    */
   lineStatusEnabled: boolean
+  /**
+   * What this group's four line-status buttons say. Null = use the App
+   * Settings wording. Read per group, first non-blank member wins.
+   */
+  lineLabelRunningLh: string | null
+  lineLabelRunningRh: string | null
+  lineLabelChangeLh: string | null
+  lineLabelChangeRh: string | null
   modelCodeProcessId: string
   modelCodeProcess: ControlTaskModelCodeProcess | null
   /** The legs in the order the operator chose — repeats are allowed. */
@@ -46,6 +54,10 @@ export interface CreateControlTaskInput {
   colorCode?: string | null
   groupColor?: string | null
   lineStatusEnabled?: boolean
+  lineLabelRunningLh?: string | null
+  lineLabelRunningRh?: string | null
+  lineLabelChangeLh?: string | null
+  lineLabelChangeRh?: string | null
   modelCodeProcessId: string
   route: string[]
   isActive?: boolean

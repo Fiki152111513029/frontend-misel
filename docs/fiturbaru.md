@@ -1,2 +1,7 @@
-digambar kedua apakah saya bisa mengcustumize button tersebut contoh 
-SAAT INI RUNNING LH Bisa saya ganti SAAT INI RUNNING CHA bisa saya custom ke CHA tidak hanya button ini saja SAAT INI RUNNING LH button lain juga dan notifikasi yang masuk ke juga menyesuaikan perubahannya apakah bisa seperti itu 
+Apakah saya tidak bisa mengubah penamaannya melalui inputan 
+SAAT INI RUNNING LH
+SAAT INI RUNNING RH
+REQUEST GANTI LH
+REQUEST GANTI RH
+soalnya saya ingin mengubah penamaannya lewat 
+add dan edit Customize Control Task soalnya saya ingin ganti sediakan inputan untuk mengganti penamaan RH dan LH dari keempat button tersebut dikarenakan bisa berbeda beda penamaan nanti notifikasinya ngikut dari button 
