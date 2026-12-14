@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, FolderKanban, BarChart3, User, Construction, Bot, MessageCircleCode, BatteryFull, ShoppingCart, LandPlot, Settings, Bell, Map as MapIcon, Cpu,
+  LayoutDashboard, Users, FolderKanban, BarChart3, User, Construction, Bot, MessageCircleCode, BatteryFull, ShoppingCart, LandPlot, Settings, Bell, Map as MapIcon, Monitor, Cpu,
 } from 'lucide-vue-next'
 
 export interface MenuChild { title: string, path: string, permission: string | null }
@@ -33,6 +33,11 @@ export const NAV_MENUS: MenuEntry[] = [
   // The Factory Map on its own, full screen — gated on the same permission
   // as the map data it shows rather than a new one of its own.
   { title: 'Live Map', icon: MapIcon, path: '/dashboard/live-map', permission: 'factory-map.read' },
+  // The same panels as Live Map in a different arrangement — a wide map
+  // with the figures around it. Same permission for the same reason:
+  // it shows the same data, and a new code would mean every role that
+  // already has the map being re-granted before anyone could open it.
+  { title: 'Control Board', icon: Monitor, path: '/dashboard/control-board', permission: 'factory-map.read' },
   { label: 'All Menu' },
   {
     title: 'All Tasks',
