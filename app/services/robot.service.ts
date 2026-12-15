@@ -1,3 +1,4 @@
+import type { RobotPositionUpdate } from '~/composables/useRealtime'
 import type {
   CreateRobotInput,
   FleetStatusRow,
@@ -12,6 +13,19 @@ import type {
   RobotTaskSummaryRow,
   UpdateRobotInput,
 } from '~/types/robot'
+
+/**
+ * Where every robot is right now.
+ *
+ * The same rows the socket pushes, fetched on demand instead. Served from
+ * the backend's telemetry cache, so calling it several times a second
+ * never reaches RCS — which is what lets the Factory Map drive its
+ * markers off a timer rather than off whenever RCS felt like reporting.
+ */
+export async function fetchRobotPositions(): Promise<RobotPositionUpdate[]> {
+  const { $http } = useNuxtApp()
+  return (await $http.get('/robots/positions')) as RobotPositionUpdate[]
+}
 
 export async function fetchRobots(query: RobotQuery = {}): Promise<RobotListResult> {
   const { $http } = useNuxtApp()

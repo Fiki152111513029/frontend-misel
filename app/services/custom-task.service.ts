@@ -1,5 +1,8 @@
 import type {
+  ActiveManualTask,
   CustomTaskPreview,
+  ManualTaskOptions,
+  ReleaseManualTaskInput,
   CustomTaskRun,
   CustomTaskRunListResult,
   CustomTaskRunQuery,
@@ -29,6 +32,32 @@ export async function lookupCustomTask(code: string): Promise<CustomTaskPreview>
 export async function releaseCustomTask(code: string): Promise<ReleasedCustomTask> {
   const { $http } = useNuxtApp()
   return (await $http.post('/custom-tasks/release', { code })) as ReleasedCustomTask
+}
+
+/** The legs and processes the Manual Task form offers. */
+export async function fetchManualTaskOptions(): Promise<ManualTaskOptions> {
+  const { $http } = useNuxtApp()
+  return (await $http.get('/custom-tasks/manual/options')) as ManualTaskOptions
+}
+
+/**
+ * Sends a route the operator built by hand.
+ *
+ * Answers exactly as releaseCustomTask does, queued-for-a-bin case and
+ * all: past the point where the route is settled the server runs the same
+ * code for both, so the page can read the reply the same way.
+ */
+export async function releaseManualTask(
+  input: ReleaseManualTaskInput,
+): Promise<ReleasedCustomTask> {
+  const { $http } = useNuxtApp()
+  return (await $http.post('/custom-tasks/manual', input)) as ReleasedCustomTask
+}
+
+/** Manual Tasks still running — the table under the Manual Task form. */
+export async function fetchActiveManualTasks(): Promise<ActiveManualTask[]> {
+  const { $http } = useNuxtApp()
+  return (await $http.get('/custom-tasks/manual/active')) as ActiveManualTask[]
 }
 
 // History of dispatched Custom Tasks, newest first — the All Tasks >

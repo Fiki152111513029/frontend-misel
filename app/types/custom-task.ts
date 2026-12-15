@@ -1,7 +1,10 @@
+import type { RouteOption } from '~/types/control-task'
+
 // What a scanned code resolves to: exactly the RCS task order that would be
 // sent, so the confirmation screen and the submit cannot disagree.
 export interface CustomTaskPreview {
-  controlTaskId: string
+  /** Null for a Manual Task: the route was typed, not registered. */
+  controlTaskId: string | null
   code: string
   name: string
   route: string[]
@@ -9,6 +12,74 @@ export interface CustomTaskPreview {
   modelProcessCode: string
   fromSystem: string
   priority: number
+}
+
+/** A process a Manual Task can be run under. */
+export interface ManualTaskProcess {
+  id: string
+  name: string
+  fromSystem: string
+}
+
+/**
+ * What the Manual Task form is filled in from.
+ *
+ * Served by one endpoint under the Manual Task permission rather than
+ * read from the Control Task and Model Code Process pages, so sending a
+ * manual task does not require the rights to edit either catalogue.
+ */
+export interface ManualTaskOptions {
+  production: RouteOption[]
+  warehouse: RouteOption[]
+  modelCodeProcesses: ManualTaskProcess[]
+  /**
+   * The AMRs free to take a task right now.
+   *
+   * Only idle ones: a busy robot is a choice RCS would have to refuse or
+   * queue behind what it is already doing. Read live from telemetry on
+   * every load, so the list is as fresh as the page.
+   */
+  robots: ManualTaskRobot[]
+}
+
+/** An AMR the operator may hand a Manual Task to. */
+export interface ManualTaskRobot {
+  id: string
+  name: string
+  /** As RCS words it — "Idle", "Initializing", and so on. */
+  status: string | null
+  battery: number | null
+}
+
+/** One shelf moved: collected at `start`, put down at `end`. */
+export interface ManualTaskRoute {
+  start: string
+  end: string
+}
+
+export interface ReleaseManualTaskInput {
+  routes: ManualTaskRoute[]
+  modelCodeProcessId: string
+  /**
+   * Run it on this AMR. Left out, RCS picks one — which is what every
+   * registered Control Task does.
+   */
+  robotId?: string
+}
+
+/** A Manual Task still on the floor — one row of the Task Management table. */
+export interface ActiveManualTask {
+  id: string
+  orderId: string
+  /** Every leg of the whole journey, however many shelves it moves. */
+  taskPath: string
+  status: CustomTaskRun['status']
+  /** Null until RCS assigns one; everything that acts on a robot waits. */
+  robot: { id: string, name: string } | null
+  /** Set while parked waiting for a bin — it has not reached RCS at all. */
+  waitingForBinAt: string | null
+  waitingForCode: string | null
+  createdAt: string
 }
 
 /** One entry in the Custom Task picker — a task registered to this operator. */

@@ -50,6 +50,11 @@ export const NAV_MENUS: MenuEntry[] = [
       { title: 'Warehouse Trolley Task', path: '/dashboard/warehouse-trolley-task', permission: 'warehouse-trolley-task.read' },
       { title: 'Operator Trolley Task', path: '/dashboard/operator-trolley-task', permission: 'operator-trolley-task.read' },
       { title: 'Custom Task', path: '/dashboard/custom-task', permission: 'custom-task.read' },
+      // Its own permission, not custom-task.*: that one runs the routes an
+      // admin registered, this one goes anywhere on the map. Gated on the
+      // read, like every other menu — the create is what the Send button
+      // behind it needs.
+      { title: 'Manual Task', path: '/dashboard/manual-task', permission: 'manual-task.read' },
       { title: 'Checking Area', path: '/dashboard/checking-area', permission: 'checking-area.read' },
     ],
   },

@@ -7,7 +7,10 @@ const props = withDefaults(defineProps<{ fill?: boolean }>(), { fill: false })
 
 import { Maximize, RotateCw, ZoomIn, ZoomOut } from 'lucide-vue-next'
 import { fetchLocationCodes, fetchStockStatus } from '~/services/factory-map.service'
-import { fetchRobots as fetchRobotsSvc } from '~/services/robot.service'
+import {
+  fetchRobotPositions,
+  fetchRobots as fetchRobotsSvc,
+} from '~/services/robot.service'
 import { fetchActiveTrolleyActivitiesByRobot } from '~/services/trolley-activity.service'
 import { fetchActiveAlarmDeviceNames } from '~/services/robot-alarm.service'
 import type { Robot } from '~/types/robot'
@@ -453,15 +456,37 @@ function clearSelection() {
 // via the plain service function (not the shared Robots-page store/composable)
 // so this widget doesn't disturb that page's pagination state.
 const liveRobots = ref<Robot[]>([])
-// How far apart readings arrive: the backend telemetry poller's interval
-// (POLL_INTERVAL_MS in robot-status-poller.service.ts), since that poll is
-// what pushes the 'robots' signal this component refreshes on. Only used to
-// size the tween below — keep the two roughly in step.
-// Starting guess only. The real gap between readings is measured below,
-// because it is not ours to decide any more: readings used to come from a
-// poller on a known timer, but now they are pushed whenever RCS reports,
-// which can be several times a second or once every few seconds.
-const ROBOT_UPDATE_FALLBACK_MS = 800
+/**
+ * How often positions are asked for.
+ *
+ * Two a second. Fast enough that the gap between readings is shorter than
+ * the eye's tolerance for a marker changing direction, and cheap enough
+ * to be worth it: GET /robots/positions answers from the backend's
+ * telemetry cache and never touches RCS, so this costs our own server a
+ * map lookup and nothing else.
+ *
+ * Driving the map off a timer rather than off the socket is deliberate.
+ * RCS reports in bursts — several robots in the same few milliseconds,
+ * then a pause — and a tween aimed at targets that land irregularly
+ * reads as a stutter however smoothly it interpolates. An even cadence is
+ * what makes it look like travel.
+ */
+const ROBOT_POSITION_POLL_MS = 500
+
+/**
+ * How often the full robot list is re-read.
+ *
+ * Positions carry only what moves. Names, serials and which robots exist
+ * at all come from here, and none of that changes on the timescale the
+ * markers do — so it stays slow, and the heavier call stays rare.
+ */
+const ROBOT_ROSTER_POLL_MS = 20_000
+
+// The cadence is the timer's now, so the tween starts out sized for it.
+// It is still measured below rather than assumed: a slow network or a
+// busy server stretches the real gap, and a tween shorter than the gap
+// finishes early and leaves the marker standing.
+const ROBOT_UPDATE_FALLBACK_MS = ROBOT_POSITION_POLL_MS
 // A tween shorter than this stutters; longer than this and a robot that
 // genuinely stopped reporting would keep gliding long after.
 const MIN_TWEEN_MS = 150
@@ -605,6 +630,42 @@ function tickRobotAnimations() {
   }
   renderedRobotPositions.value = next
   animationFrameHandle = requestAnimationFrame(tickRobotAnimations)
+}
+
+let robotPositionPollTimer: ReturnType<typeof setInterval> | null = null
+let robotRosterPollTimer: ReturnType<typeof setInterval> | null = null
+let isLoadingRobotPositions = false
+
+async function loadRobotPositions() {
+  // Overlapping requests would deliver out of order and hand the tween an
+  // older reading as its newest target, which looks like the robot
+  // jumping backwards.
+  if (isLoadingRobotPositions) return
+  // A hidden tab animates nothing, so polling it is traffic spent on
+  // frames nobody sees. The first tick after it is shown again catches up
+  // in one step.
+  if (typeof document !== 'undefined' && document.hidden) return
+  isLoadingRobotPositions = true
+  try {
+    const positions = await fetchRobotPositions()
+    const byId = new Map(positions.map(position => [position.id, position]))
+    for (const robot of liveRobots.value) {
+      const next = byId.get(robot.id)
+      if (!next) continue
+      robot.positionX = next.x
+      robot.positionY = next.y
+      robot.orientation = next.orientation
+      robot.state = next.state
+      robot.battery = next.battery
+      robot.payload = next.payload
+      retargetRobotAnimation(robot.id, next.x, next.y, next.orientation)
+    }
+  } catch {
+    // Non-fatal — markers keep tweening toward their last known target,
+    // and the next tick half a second later tries again.
+  } finally {
+    isLoadingRobotPositions = false
+  }
 }
 
 async function loadLiveRobots() {
@@ -939,36 +1000,23 @@ onMounted(async () => {
   }
   await loadStockStatus()
   locationCodesPollTimer = setInterval(loadLocationCodes, LOCATION_CODES_POLL_MS)
+  robotPositionPollTimer = setInterval(
+    loadRobotPositions,
+    ROBOT_POSITION_POLL_MS,
+  )
+  robotRosterPollTimer = setInterval(loadLiveRobots, ROBOT_ROSTER_POLL_MS)
   animationFrameHandle = requestAnimationFrame(tickRobotAnimations)
 })
 
-// Positions are pushed too. The markers still glide, because the tween in
-// tickRobotAnimations runs on requestAnimationFrame and is independent of
-// how often the data arrives — it just animates toward the newest reading.
-// This component used to re-fetch every 800ms, and since GET /robots called
-// RCS live on every request, one open dashboard meant ~75 calls a minute
-// against the fleet server. The backend now caches what its poller sees, so
-// this arrives sooner than the old timer managed and costs RCS nothing.
-useRealtime('robots', loadLiveRobots)
-// Positions come down their own channel with the data attached, so the
-// markers move without this page making a request per tick. loadLiveRobots
-// below still runs on the slower 'robots' signal, for the fields the push
-// leaves out and to pick up robots added or removed from the fleet.
-useRobotPositions((positions) => {
-  const byId = new Map(positions.map(p => [p.id, p]))
-  for (const robot of liveRobots.value) {
-    const next = byId.get(robot.id)
-    if (!next) continue
-    robot.positionX = next.x
-    robot.positionY = next.y
-    robot.orientation = next.orientation
-    robot.state = next.state
-    robot.battery = next.battery
-    robot.payload = next.payload
-    retargetRobotAnimation(robot.id, next.x, next.y, next.orientation)
-  }
-})
-
+// No socket for the markers, on purpose — see ROBOT_POSITION_POLL_MS.
+// The two timers above are what moves them now, and the tween in
+// tickRobotAnimations still runs on requestAnimationFrame, so the markers
+// glide between readings rather than stepping with them.
+//
+// The rest of the map keeps its subscriptions. Stock, alarms and trolley
+// activity are events, not motion: they change rarely and matter the
+// instant they do, which is exactly what a push is good at and exactly
+// what a half-second timer would waste its requests on.
 useRealtime('stock', loadStockStatus)
 useRealtime('alarms', loadActiveAlarms)
 useRealtime('trolley-activities', loadActiveTrolleyActivitiesByRobot)
@@ -981,6 +1029,14 @@ onBeforeUnmount(() => {
   if (locationCodesPollTimer) {
     clearInterval(locationCodesPollTimer)
     locationCodesPollTimer = null
+  }
+  if (robotPositionPollTimer) {
+    clearInterval(robotPositionPollTimer)
+    robotPositionPollTimer = null
+  }
+  if (robotRosterPollTimer) {
+    clearInterval(robotRosterPollTimer)
+    robotRosterPollTimer = null
   }
 })
 </script>
