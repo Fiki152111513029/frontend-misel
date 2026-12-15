@@ -10,7 +10,7 @@ const { isCollapsed } = useSidebar()
     <!-- Main area (offset by sidebar width on desktop) -->
     <div
       class="flex flex-1 flex-col min-w-0 transition-all duration-300"
-      :class="isCollapsed ? 'lg:ml-[72px]' : 'lg:ml-[280px]'"
+      :class="isCollapsed ? 'lg:ml-0' : 'lg:ml-[280px]'"
     >
       <!-- Topbar -->
       <LayoutAppTopbar />

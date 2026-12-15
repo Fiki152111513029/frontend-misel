@@ -1,13 +1,11 @@
 ﻿<script setup lang="ts">
-import {
-  ChevronLeft, ChevronRight, ChevronDown,
-} from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import logoSrc from '~/assets/images/yazaki-2.png'
 import robotPromoSrc from '~/assets/images/irayplay.png'
 import { NAV_MENUS, isMenuGroup, isSectionLabel } from '~/utils/navMenu'
 import type { MenuEntry, MenuGroup } from '~/utils/navMenu'
 
-const { isCollapsed, isMobileOpen, toggleCollapse, closeMobile } = useSidebar()
+const { isCollapsed, isMobileOpen, closeMobile } = useSidebar()
 const { hasPermission } = useAuth()
 const route = useRoute()
 
@@ -90,8 +88,6 @@ watch(openGroups, (value) => {
 }, { deep: true })
 
 function toggleGroup(title: string) {
-  if (isCollapsed.value)
-    toggleCollapse()
   openGroups[title] = !openGroups[title]
 }
 </script>
@@ -107,57 +103,36 @@ function toggleGroup(title: string) {
   </Transition>
 
   <!-- Sidebar -->
+  <!-- Closed means gone, not narrowed: there is no icon-only rail. On
+       desktop that is isCollapsed (toggled from the topbar hamburger,
+       since a button living in here would slide away with it); on mobile
+       it is isMobileOpen, driven by the same topbar button. -->
   <aside
-    class="fixed top-0 bottom-0 left-0 z-40 flex flex-col overflow-hidden bg-[#00246E] transition-all duration-300 ease-in-out"
+    class="fixed top-0 bottom-0 left-0 z-40 flex w-[280px] flex-col overflow-hidden bg-[#00246E] transition-transform duration-300 ease-in-out"
     :class="[
-      isCollapsed ? 'w-[72px]' : 'w-[280px]',
-      isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+      isMobileOpen ? 'translate-x-0' : '-translate-x-full',
+      isCollapsed ? 'lg:-translate-x-full' : 'lg:translate-x-0',
     ]"
   >
-    <!-- Header: Logo + collapse -->
-    <div
-      class="flex h-16 items-center border-b border-white/10 px-4 flex-shrink-0"
-      :class="isCollapsed ? 'justify-center' : 'justify-between'"
-    >
+    <!-- Header: Logo -->
+    <div class="flex h-16 items-center border-b border-white/10 px-4 flex-shrink-0">
       <!-- The wordmark carries the product name itself, so there is no
-           separate text label beside it. Collapsed, it shrinks to fit the
-           72px rail; expanded, it is capped by height so a wide logo never
-           pushes the collapse button off the row. -->
+           separate text label beside it; it is capped by height so a wide
+           logo never overflows the row. -->
       <img
         :src="logoSrc"
         alt="iFactis Move-X"
-        class="w-auto object-contain"
-        :class="isCollapsed ? 'h-7 max-w-[40px]' : 'h-8 max-w-[180px]'"
+        class="h-8 w-auto max-w-[180px] object-contain"
         @error="($event.target as HTMLImageElement).style.display = 'none'"
       >
-      <button
-        v-if="!isCollapsed"
-        class="hidden lg:flex h-7 w-7 items-center justify-center rounded-lg text-white/50 hover:bg-white/10 hover:text-white transition-colors flex-shrink-0"
-        @click="toggleCollapse"
-      >
-        <ChevronLeft class="h-4 w-4" />
-      </button>
     </div>
-
-    <!-- Floating expand button (shown only while collapsed, straddles the sidebar edge) -->
-    <button
-      v-if="isCollapsed"
-      class="hidden lg:flex absolute -right-3 top-5 z-10 h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-[#15308A] text-white/60 hover:text-white shadow-sm transition-colors"
-      @click="toggleCollapse"
-    >
-      <ChevronRight class="h-3.5 w-3.5" />
-    </button>
 
     <!-- Navigation -->
     <nav class="sidebar-nav-scroll flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-0.5">
       <template v-for="menu in menus" :key="isLabel(menu) ? menu.label : menu.title">
-        <!-- Section label (e.g. "master data") — a plain caption, not a
-             link; hidden while collapsed since there's no room for text. -->
+        <!-- Section label (e.g. "master data") — a plain caption, not a link. -->
         <template v-if="isLabel(menu)">
-          <p
-            v-if="!isCollapsed"
-            class="mt-4 mb-1 px-3 text-xs text-white/40 first:mt-0"
-          >
+          <p class="mt-4 mb-1 px-3 text-xs text-white/40 first:mt-0">
             {{ menu.label }}
           </p>
         </template>
@@ -172,7 +147,6 @@ function toggleGroup(title: string) {
               ? 'bg-gradient-to-r from-[#ef5400] to-[#ff9d00] text-white shadow-sm'
               : 'text-white/70 hover:bg-white/10 hover:text-white',
           ]"
-          :title="isCollapsed ? menu.title : undefined"
           @click="closeMobile"
         >
           <component
@@ -180,17 +154,9 @@ function toggleGroup(title: string) {
             class="h-[18px] w-[18px] flex-shrink-0 transition-colors"
             :class="isActive(menu.path) ? 'text-white' : 'text-white/50 group-hover:text-white/80'"
           />
-          <span
-            class="whitespace-nowrap overflow-hidden transition-all duration-300"
-            :class="isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'"
-          >
+          <span class="whitespace-nowrap overflow-hidden">
             {{ menu.title }}
           </span>
-          <!-- Active indicator dot (collapsed mode) -->
-          <div
-            v-if="isCollapsed && isActive(menu.path)"
-            class="absolute left-0 h-6 w-1 rounded-r-full bg-[#F2994A]"
-          />
         </NuxtLink>
 
         <!-- Accordion group -->
@@ -203,7 +169,6 @@ function toggleGroup(title: string) {
                 ? 'bg-gradient-to-r from-[#ef5400] to-[#ff9d00] text-white shadow-sm'
                 : 'text-white/70 hover:bg-white/10 hover:text-white',
             ]"
-            :title="isCollapsed ? menu.title : undefined"
             @click="toggleGroup(menu.title)"
           >
             <component
@@ -211,21 +176,12 @@ function toggleGroup(title: string) {
               class="h-[18px] w-[18px] flex-shrink-0 transition-colors"
               :class="isGroupActive(menu) ? 'text-white' : 'text-white/50 group-hover:text-white/80'"
             />
-            <span
-              class="flex-1 text-left whitespace-nowrap overflow-hidden transition-all duration-300"
-              :class="isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'"
-            >
+            <span class="flex-1 text-left whitespace-nowrap overflow-hidden">
               {{ menu.title }}
             </span>
             <ChevronDown
-              v-if="!isCollapsed"
               class="h-4 w-4 flex-shrink-0 transition-transform duration-200"
               :class="openGroups[menu.title] ? 'rotate-180' : ''"
-            />
-            <!-- Active indicator dot (collapsed mode) -->
-            <div
-              v-if="isCollapsed && isGroupActive(menu)"
-              class="absolute left-0 h-6 w-1 rounded-r-full bg-[#F2994A]"
             />
           </button>
 
@@ -237,7 +193,7 @@ function toggleGroup(title: string) {
             leave-from-class="opacity-100 max-h-96"
             leave-to-class="opacity-0 max-h-0"
           >
-            <div v-if="!isCollapsed && openGroups[menu.title]" class="overflow-hidden pl-4">
+            <div v-if="openGroups[menu.title]" class="overflow-hidden pl-4">
               <NuxtLink
                 v-for="child in menu.children"
                 :key="child.path"
@@ -263,10 +219,8 @@ function toggleGroup(title: string) {
     </nav>
 
     <!-- Footer -->
-    <div class="flex-shrink-0 px-4 pb-4" :class="isCollapsed ? 'flex justify-center' : ''">
-      <div v-if="isCollapsed" class="h-2 w-2 rounded-full bg-green-400" title="Online" />
-
-      <div v-else class="relative mt-16">
+    <div class="flex-shrink-0 px-4 pb-4">
+      <div class="relative mt-16">
         <!-- Dot pattern — spans from the same top offset as the robot image
              below down to the card's own bottom edge, so it covers the
              image's full height (including the part poking up above the

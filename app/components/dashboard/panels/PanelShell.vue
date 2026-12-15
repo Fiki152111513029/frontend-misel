@@ -42,23 +42,8 @@ const props = withDefaults(
      * header, where the colour is a warning rather than decoration.
      */
     surface?: 'white' | 'blue'
-    /**
-     * Drop the body's padding, for a panel that draws to its own edges.
-     *
-     * The Factory Map is the one that wants this: it fits its drawing to
-     * whatever box it is handed, so a 16px inset is 16px of map lost on
-     * all four sides rather than breathing room. Everything else is text
-     * and tables, which need the inset.
-     */
-    flush?: boolean
   }>(),
-  {
-    standalone: false,
-    last: false,
-    tone: 'default',
-    surface: 'white',
-    flush: false,
-  },
+  { standalone: false, last: false, tone: 'default', surface: 'white' },
 )
 
 const isBlue = computed(() => props.surface === 'blue')
@@ -104,10 +89,7 @@ const isBlue = computed(() => props.surface === 'blue')
       <slot name="badge" />
     </div>
 
-    <div
-      class="min-h-0 flex-1 overflow-y-auto"
-      :class="props.flush ? '' : 'p-4'"
-    >
+    <div class="min-h-0 flex-1 overflow-y-auto p-4">
       <slot />
     </div>
 

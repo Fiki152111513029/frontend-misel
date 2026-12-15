@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Bell, Search, Menu } from 'lucide-vue-next'
 
-const { isCollapsed, toggleMobile } = useSidebar()
+const { toggleMobile, toggleCollapse } = useSidebar()
 const searchQuery = ref('')
 </script>
 
@@ -9,14 +9,27 @@ const searchQuery = ref('')
   <header
     class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md px-4 md:px-6 transition-colors duration-300 flex-shrink-0"
   >
-    <!-- Left: Hamburger (mobile) + Breadcrumb -->
+    <!-- Left: Sidebar toggle + Breadcrumb -->
     <div class="flex items-center gap-3 min-w-0">
-      <!-- Hamburger (mobile) -->
+      <!-- Opens and closes the sidebar, which is removed outright when
+           closed rather than narrowed to a rail — so this button has to
+           live out here, on the bar that stays put. Two buttons, not one,
+           because the two breakpoints drive different state: an overlay on
+           mobile (isMobileOpen), the layout itself on desktop
+           (isCollapsed). -->
       <button
+        aria-label="Toggle sidebar"
         class="flex lg:hidden h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-500 hover:text-[#01ADEF] transition-colors focus:outline-none"
         @click="toggleMobile"
       >
-        <Menu class="h-4.5 w-4.5 h-[18px] w-[18px]" />
+        <Menu class="h-[18px] w-[18px]" />
+      </button>
+      <button
+        aria-label="Toggle sidebar"
+        class="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-500 hover:text-[#01ADEF] transition-colors focus:outline-none"
+        @click="toggleCollapse"
+      >
+        <Menu class="h-[18px] w-[18px]" />
       </button>
       <LayoutAppBreadcrumb />
     </div>

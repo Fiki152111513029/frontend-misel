@@ -250,13 +250,18 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
         <li
           v-for="line in pagedLines"
           :key="line.key"
-          class="flex items-center gap-2 text-[11px]"
+          class="flex items-start gap-2 text-[11px]"
         >
-          <span class="h-2 w-2 flex-shrink-0 rounded-full" :class="dotColor(line.grade)" />
-          <span class="min-w-0 flex-1 truncate font-medium text-slate-600">
-            {{ line.desc }} — {{ line.device }}
+          <span class="mt-1 h-2 w-2 flex-shrink-0 rounded-full" :class="dotColor(line.grade)" />
+          <!-- Two lines, device first (deviceName from the RCS webhook,
+               falling back to deviceNum), then what is wrong under it —
+               a board is read at a glance, and "which AMR" is the part
+               someone walking past looks for first. -->
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-bold text-[#0F1F52]">{{ line.device }}</span>
+            <span class="block truncate font-medium text-slate-500">{{ line.desc }}</span>
           </span>
-          <span class="flex-shrink-0 font-medium text-slate-400">
+          <span class="mt-0.5 flex-shrink-0 font-medium text-slate-400">
             {{ timeAgo(line.receivedAt) }}
           </span>
         </li>

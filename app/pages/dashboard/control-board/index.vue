@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Gauge, Map as MapIcon, Maximize2, Minimize2 } from 'lucide-vue-next'
+import { Gauge, Maximize2, Minimize2 } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'dashboard' })
 useHead({ title: 'Control Board — YAZAKI' })
@@ -121,16 +121,17 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
              three. It is the reason to look at this board at all, and
              below about two-thirds the aisles stop being tellable apart.
 
+             Not wrapped in a PanelShell like its neighbours: it already
+             draws its own card, with the area picker in the header and
+             the legend along the foot. A shell around it would mean two
+             headers both reading "Factory Map", and the drawing squeezed
+             into what was left under them.
+
              Sized by height here, not width: it is as wide as the column
              it is in, and the map fits its own drawing to whatever box it
              is given. -->
-        <div class="h-[420px] rounded-2xl shadow-lg shadow-[#1D4FD8]/10 sm:h-[520px] xl:h-auto xl:min-h-0 xl:flex-[7]">
-          <DashboardPanelsPanelShell standalone flush surface="blue" title="Factory Map">
-            <template #icon>
-              <MapIcon class="h-4 w-4" />
-            </template>
-            <DashboardFactoryMap fill />
-          </DashboardPanelsPanelShell>
+        <div class="h-[420px] overflow-hidden rounded-2xl shadow-lg shadow-[#1D4FD8]/10 sm:h-[520px] xl:h-auto xl:min-h-0 xl:flex-[7]">
+          <DashboardFactoryMap fill />
         </div>
 
         <!-- The foot: what is queued, what is wrong, and how the day has
