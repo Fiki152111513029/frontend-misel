@@ -6,8 +6,8 @@ import type { Robot } from '~/types/robot'
 // no areaId — so "on this map" means "this map draws a node with that
 // code", exactly the rule the map itself uses to place charger icons.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{ standalone?: boolean }>(),
+  { standalone: false },
 )
 
 const dashboardFilters = useDashboardFiltersStore()
@@ -61,7 +61,6 @@ useRealtime(['robots', 'stock'], loadRobots)
 <template>
   <DashboardPanelsPanelShell
     :standalone="props.standalone"
-    :last="props.last"
     title="Charger Status"
     :surface="props.standalone ? 'blue' : 'white'"
   >

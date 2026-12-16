@@ -142,20 +142,32 @@ const activeUnits = computed(() => fleet.value.filter(row => isOnline(row.status
     <div class="h-6 w-px bg-[#E2E8F0]" />
 
     <div class="inline-flex items-center gap-2 rounded-xl bg-[#0F1F52] px-4 py-2 text-sm text-white">
+      <svg class="h-4 w-4 text-white/70" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-8.25-4.5-8.25 4.5m16.5 0v9l-8.25 4.5m8.25-13.5L12 12m0 9l-8.25-4.5v-9M12 12L3.75 7.5M12 12v9" />
+      </svg>
       <span class="text-xs font-medium uppercase tracking-wide text-white/70">Total Production</span>
       <span class="font-bold">{{ totalProduction.toLocaleString('en-US') }} Units</span>
     </div>
 
     <div class="inline-flex items-center gap-2 rounded-xl bg-[#2F6FED] px-4 py-2 text-sm text-white">
+      <svg class="h-4 w-4 text-white/70" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 8.25l6 3.75-6 3.75V8.25z" />
+      </svg>
       <span class="text-xs font-medium uppercase tracking-wide text-white/70">Active Units</span>
       <span class="font-bold">{{ activeUnits }} / {{ totalUnits }}</span>
     </div>
 
+    <!-- Solid red, not a tint: on the board backdrop a pale chip stopped
+         reading as an alarm at all. -->
     <div
       v-if="showCriticalAlarms"
-      class="inline-flex items-center gap-2 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-600"
+      class="inline-flex items-center gap-2 rounded-xl bg-[#D7262D] px-4 py-2 text-sm text-white"
     >
-      <span class="text-xs font-medium uppercase tracking-wide text-red-400">Critical Alarms</span>
+      <svg class="h-4 w-4 text-white/80" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      <span class="text-xs font-medium uppercase tracking-wide text-white/80">Critical Alarms</span>
       <span class="font-bold">{{ String(criticalAlarms).padStart(2, '0') }}</span>
     </div>
   </div>

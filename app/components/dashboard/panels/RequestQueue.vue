@@ -19,8 +19,8 @@ import { fetchCustomTaskRuns } from '~/services/custom-task.service'
 //
 // Newest first, capped to a handful for this compact panel.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{ standalone?: boolean }>(),
+  { standalone: false },
 )
 
 const dashboardFilters = useDashboardFiltersStore()
@@ -157,7 +157,6 @@ watch(
 <template>
   <DashboardPanelsPanelShell
     :standalone="props.standalone"
-    :last="props.last"
     :title="props.standalone ? 'AMR Request Queue' : 'Request Queue'"
     :surface="props.standalone ? 'blue' : 'white'"
   >

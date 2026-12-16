@@ -16,8 +16,8 @@ import { fetchTaskStatusSummary } from '~/services/webhook-log.service'
 // resolved to an areaId server-side). The only panel scoped to the day
 // picker too — the other three are live readings with no history behind them.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{ standalone?: boolean }>(),
+  { standalone: false },
 )
 
 const { isDark } = useTheme()
@@ -191,7 +191,6 @@ watch(
 <template>
   <DashboardPanelsPanelShell
     :standalone="props.standalone"
-    :last="props.last"
     :title="props.standalone ? 'AMR Performance' : 'Performance'"
     :surface="props.standalone ? 'blue' : 'white'"
   >

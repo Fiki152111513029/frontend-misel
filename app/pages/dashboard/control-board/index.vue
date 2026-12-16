@@ -23,25 +23,7 @@ useHead({ title: 'Control Board — YAZAKI' })
 // Nothing is scrolled by hand. Panels holding more rows than they have
 // room for turn their own pages — see useAutoPager.
 const shellRef = ref<HTMLElement | null>(null)
-const isFullscreen = ref(false)
-
-function syncFullscreen() {
-  isFullscreen.value = !!document.fullscreenElement
-}
-
-async function toggleFullscreen() {
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await shellRef.value?.requestFullscreen()
-    }
-  } catch {
-    // Blocked by the browser (no user gesture, or disallowed in an
-    // iframe). Nothing to recover — the page is still perfectly usable
-    // unmaximised.
-  }
-}
+const { isFullscreen, toggleFullscreen } = useFullscreen(shellRef)
 
 /**
  * The box each panel along the foot and down the side sits in.
@@ -53,8 +35,6 @@ async function toggleFullscreen() {
  */
 const PANEL_BOX = 'h-[260px] xl:h-auto xl:min-h-0 xl:flex-1'
 
-onMounted(() => document.addEventListener('fullscreenchange', syncFullscreen))
-onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFullscreen))
 </script>
 
 <template>

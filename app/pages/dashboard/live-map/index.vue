@@ -27,24 +27,7 @@ useHead({ title: 'Live Map — YAZAKI' })
 // control below is for: it takes the page edge to edge, past the sidebar
 // and the browser chrome.
 const shellRef = ref<HTMLElement | null>(null)
-const isFullscreen = ref(false)
-
-function syncFullscreen() {
-  isFullscreen.value = !!document.fullscreenElement
-}
-
-async function toggleFullscreen() {
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await shellRef.value?.requestFullscreen()
-    }
-  } catch {
-    // Blocked by the browser (no user gesture, or disallowed in an iframe).
-    // Nothing to recover — the page is still perfectly usable unmaximised.
-  }
-}
+const { isFullscreen, toggleFullscreen } = useFullscreen(shellRef)
 
 /**
  * The box every panel on the board sits in.
@@ -60,8 +43,6 @@ const panelBox = computed(() =>
     : 'h-[260px] xl:h-auto xl:min-h-0 xl:flex-1',
 )
 
-onMounted(() => document.addEventListener('fullscreenchange', syncFullscreen))
-onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFullscreen))
 </script>
 
 <template>

@@ -182,28 +182,30 @@ function batteryColor(battery: number) {
   </div>
 
   <!-- Full-width table form -->
-  <UiBaseCard v-else padding="none">
-    <div class="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
-      <div class="flex items-center gap-2">
-        <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
-        </svg>
-        <p class="font-semibold text-[#0F1F52]">AMR Fleet Real-time Status</p>
-        <span v-if="dashboardFilters.mapName" class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-          {{ dashboardFilters.mapName }}
-        </span>
-      </div>
-      <div class="flex items-center gap-4 text-xs font-medium text-slate-500">
-        <span class="flex items-center gap-1.5">
-          <span class="h-2 w-2 rounded-full bg-emerald-500" /> {{ summary.normal }} Normal
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="h-2 w-2 rounded-full bg-amber-400" /> {{ summary.warning }} Warning
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="h-2 w-2 rounded-full bg-red-500" /> {{ summary.error }} Error
-        </span>
-      </div>
+  <UiBaseCard v-else padding="none" class="overflow-hidden">
+    <div class="yz-panel-head flex min-w-0 items-center gap-2 px-5 py-3 text-white">
+      <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+      </svg>
+      <p class="truncate font-semibold">AMR Fleet Real-time Status</p>
+      <span v-if="dashboardFilters.mapName" class="flex-shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-medium text-white">
+        {{ dashboardFilters.mapName }}
+      </span>
+    </div>
+
+    <!-- The legend sits under the strip rather than at its right end: a
+         third of the row is not wide enough for both, and wrapping it
+         inside the strip would drop grey text onto the red block. -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#E2E8F0] px-5 py-2 text-xs font-medium text-slate-500">
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-emerald-500" /> {{ summary.normal }} Normal
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-amber-400" /> {{ summary.warning }} Warning
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-red-500" /> {{ summary.error }} Error
+      </span>
     </div>
 
     <div class="overflow-x-auto">

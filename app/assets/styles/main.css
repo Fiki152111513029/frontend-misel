@@ -14,6 +14,52 @@
   }
 }
 
+/*
+ * YAZAKI board chrome.
+ *
+ * Three supplied artwork files, each with one job, so the Dashboard's
+ * look lives in one place instead of being re-typed as gradients in every
+ * widget that needs it.
+ */
+@layer components {
+  /* The whole page: white logo band at the top, light wave below, red
+     flash at the foot. Fixed so the waves stay put while the page
+     scrolls, and backed by a flat tint for the stretch past the image. */
+  .yz-board {
+    background-color: #eef3fb;
+    background-image: url('../images/bg-dashboard.png');
+    background-repeat: no-repeat;
+    background-position: top center;
+    background-size: 100% auto;
+    background-attachment: fixed;
+  }
+
+  /*
+   * A panel's title strip: red block, angled cut, light tail.
+   *
+   * Stretched to the exact box (100% 100%) rather than `cover` on
+   * purpose. The artwork is a very wide, very short band — `cover` inside
+   * a narrow panel would scale it up until only flat red was left and the
+   * angle, which is the whole point of it, fell off the edge.
+   */
+  .yz-panel-head {
+    background-color: #c8161d;
+    background-image: url('../images/header-bg.jpeg');
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+
+  /* A panel's body. Pale enough to read numbers off, which is all it has
+     to do — the waves only have to stop it being flat white. */
+  .yz-panel-body {
+    background-color: #ffffff;
+    background-image: url('../images/container-bg.jpeg');
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+  }
+}
+
 @layer utilities {
   .animate-fade-in {
     animation: fadeIn 0.5s ease-out forwards;

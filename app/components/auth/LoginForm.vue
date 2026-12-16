@@ -37,7 +37,9 @@ const onSubmit = handleSubmit((values) => {
 </script>
 
 <template>
-  <form novalidate class="space-y-4" @submit.prevent="onSubmit">
+  <!-- Compact throughout: the card now sits under two stacked wordmarks,
+       so the form itself has to give back the vertical room they take. -->
+  <form novalidate class="space-y-3" @submit.prevent="onSubmit">
     <UiBaseInput
       v-bind="identifierAttrs"
       v-model="identifier"
@@ -45,6 +47,7 @@ const onSubmit = handleSubmit((values) => {
       icon="user"
       label="Username"
       placeholder="Username"
+      size="sm"
       :error="errors.identifier"
       required
     />
@@ -56,11 +59,12 @@ const onSubmit = handleSubmit((values) => {
       icon="lock"
       label="Password"
       placeholder="Enter your password"
+      size="sm"
       :error="errors.password"
       required
     />
 
-    <div class="flex items-center justify-between pt-0.5">
+    <div class="flex items-center justify-between">
       <UiBaseCheckbox
         v-bind="rememberMeAttrs"
         v-model="rememberMe"
@@ -68,11 +72,11 @@ const onSubmit = handleSubmit((values) => {
       />
     </div>
 
-    <div class="pt-1">
+    <div class="pt-0.5">
       <UiBaseButton
         type="submit"
         variant="primary"
-        class="shadow-blue-glow-sm bg-gradient-to-r from-[#1739B0] to-[#4C8DFF] px-8 py-3.5 text-base hover:from-[#2049C7] hover:to-[#5C9AFF]"
+        class="shadow-blue-glow-sm bg-gradient-to-r from-[#1739B0] to-[#4C8DFF] px-6 py-2.5 text-sm hover:from-[#2049C7] hover:to-[#5C9AFF]"
         full-width
         :loading="isSubmitting"
       >

@@ -1,7 +1,8 @@
 ﻿<script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next'
-import logoSrc from '~/assets/images/yazaki-2.png'
+import logoSrc from '~/assets/images/bisaantar.jpeg'
 import robotPromoSrc from '~/assets/images/irayplay.png'
+import footerLogoSrc from '~/assets/images/yazaki-misel.png'
 import { NAV_MENUS, isMenuGroup, isSectionLabel } from '~/utils/navMenu'
 import type { MenuEntry, MenuGroup } from '~/utils/navMenu'
 
@@ -115,7 +116,7 @@ function toggleGroup(title: string) {
     ]"
   >
     <!-- Header: Logo -->
-    <div class="flex h-16 items-center border-b border-white/10 px-4 flex-shrink-0">
+    <div class="flex h-16 justify-center items-center border-b border-white/10 px-4 flex-shrink-0">
       <!-- The wordmark carries the product name itself, so there is no
            separate text label beside it; it is capped by height so a wide
            logo never overflows the row. -->
@@ -253,9 +254,16 @@ function toggleGroup(title: string) {
 
           <div class="relative mt-3 h-1 w-8 rounded-full bg-[#F2994A]" />
 
-          <p class="font-medium relative mt-3 text-xs text-white/60">
-            By YAZAKI
-          </p>
+          <!-- The credit line is the pair of wordmarks themselves. The
+               file is a white-background lockup, so it sits on its own
+               light plate rather than straight on the navy — otherwise
+               its black "YAZAKI" type would read as a hard rectangle. -->
+          <img
+            :src="footerLogoSrc"
+            alt="YAZAKI PT. Jatim Autocomp Indonesia — MISEL"
+            class="relative mt-3 w-full max-w-[180px] rounded-md bg-white px-2 py-1.5 object-contain"
+            @error="($event.target as HTMLImageElement).style.display = 'none'"
+          >
         </div>
       </div>
     </div>

@@ -13,8 +13,8 @@
 // areaNumber rather than going through node codes the way Charger Status
 // and Request Queue have to.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{ standalone?: boolean }>(),
+  { standalone: false },
 )
 
 const dashboardFilters = useDashboardFiltersStore()
@@ -165,7 +165,6 @@ watch(() => dashboardFilters.areaNumber, loadAlarmStats)
 <template>
   <DashboardPanelsPanelShell
     :standalone="props.standalone"
-    :last="props.last"
     :title="props.standalone ? 'Alarm / Abnormality' : 'Abnormality'"
     :tone="props.standalone ? 'alert' : 'default'"
   >

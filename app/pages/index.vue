@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Warehouse, Bot, BarChart3, ShieldCheck, ArrowRight } from 'lucide-vue-next'
-import logoSrc from '~/assets/images/yazaki.png'
+import topLogoSrc from '~/assets/images/bisaantar.jpeg'
+import bottomLogoSrc from '~/assets/images/yazaki-misel.png'
 import bgHeroSrc from '~/assets/images/bg-hero.png'
 
 definePageMeta({
@@ -48,26 +49,24 @@ function goToLogin() {
   >
     <!-- Hero -->
     <main class="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
-      <!-- Logo -->
-      <div class="mb-8 flex animate-fade-in items-center justify-center">
+      <!-- Logo — same stack as the login card: Bisa Antar! on top, the
+           YAZAKI–MISEL lockup under it. Both files carry their own white
+           background, which disappears into the near-white hero backdrop. -->
+      <div class="mb-8 flex animate-fade-in flex-col items-center justify-center gap-4">
         <img
-          :src="logoSrc"
-          alt="iFactis Move-X"
+          :src="topLogoSrc"
+          alt="Bisa Antar!"
           class="h-28 w-auto object-contain sm:h-32"
           loading="eager"
           @error="($event.target as HTMLImageElement).style.display = 'none'"
         />
-        <svg
-          class="h-32 w-32 text-[#01ADEF]"
-          viewBox="0 0 48 48"
-          fill="none"
-          style="display: none"
-        >
-          <rect x="4" y="4" width="17" height="17" rx="5" fill="currentColor" opacity="0.9" />
-          <rect x="27" y="4" width="17" height="17" rx="5" fill="currentColor" opacity="0.5" />
-          <rect x="4" y="27" width="17" height="17" rx="5" fill="currentColor" opacity="0.5" />
-          <rect x="27" y="27" width="17" height="17" rx="5" fill="currentColor" opacity="0.9" />
-        </svg>
+        <img
+          :src="bottomLogoSrc"
+          alt="YAZAKI PT. Jatim Autocomp Indonesia — MISEL"
+          class="w-full max-w-[380px] object-contain"
+          loading="eager"
+          @error="($event.target as HTMLImageElement).style.display = 'none'"
+        />
       </div>
 
       <!-- Title -->

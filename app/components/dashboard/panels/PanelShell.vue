@@ -3,10 +3,10 @@
  * The box each dashboard panel lives in.
  *
  * There are two of them because the same four panels are read in two very
- * different places. On the Dashboard they are stacked inside one tall card
- * and read as a single column, so each is a `<section>` with a rule under
- * it. On Live Map they are spread across a grid and each has to stand on
- * its own, so each becomes a card with its own header.
+ * different places. On the Dashboard they run down the right-hand column,
+ * each its own card under a red YAZAKI title strip. On Live Map they are
+ * spread across a grid as board tiles, where the header carries a status
+ * tone and the body has to scroll inside a fixed height.
  *
  * Keeping both here rather than in every panel means the panels only ever
  * describe their contents, and the Dashboard's appearance cannot drift out
@@ -14,10 +14,8 @@
  */
 const props = withDefaults(
   defineProps<{
-    /** Its own card with a header, rather than a section in a stack. */
+    /** A board tile with a scrolling body, rather than a column card. */
     standalone?: boolean
-    /** Last in the stack — no rule under it. Ignored when standalone. */
-    last?: boolean
     /** Header text. Upper-cased by the card, left alone in a stack. */
     title: string
     /**
@@ -43,7 +41,7 @@ const props = withDefaults(
      */
     surface?: 'white' | 'blue'
   }>(),
-  { standalone: false, last: false, tone: 'default', surface: 'white' },
+  { standalone: false, tone: 'default', surface: 'white' },
 )
 
 const isBlue = computed(() => props.surface === 'blue')
@@ -99,21 +97,24 @@ const isBlue = computed(() => props.surface === 'blue')
     </div>
   </div>
 
-  <!-- Stacked: exactly the section the Dashboard has always rendered. -->
-  <section v-else class="p-5" :class="props.last ? '' : 'border-b border-[#E2E8F0]'">
-    <!-- Top-aligned only when there is a subtitle under the title. With a
-         single line either side, centring is what the Dashboard has always
-         shown and top-aligning would nudge the text against its badge. -->
-    <div class="flex justify-between" :class="$slots.subtitle ? 'items-start' : 'items-center'">
-      <div>
-        <p class="font-semibold text-[#0F1F52]">{{ props.title }}</p>
-        <slot name="subtitle" />
+  <!-- Stacked: a card in the Dashboard's right-hand column.
+       The red title strip is the artwork (see .yz-panel-head), so the
+       panel's name reads white off the block and anything in the badge
+       slot lands on the light tail past the angle, where dark text on
+       light is still the right way round. -->
+  <section v-else class="overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white shadow-sm">
+    <div class="yz-panel-head flex items-center justify-between gap-2 px-4 py-2.5">
+      <div class="flex min-w-0 items-center gap-2 text-white">
+        <slot name="icon" />
+        <p class="truncate text-sm font-bold tracking-tight">{{ props.title }}</p>
       </div>
       <slot name="badge" />
     </div>
 
-    <slot />
-
-    <slot name="footer" />
+    <div class="yz-panel-body p-4">
+      <slot name="subtitle" />
+      <slot />
+      <slot name="footer" />
+    </div>
   </section>
 </template>

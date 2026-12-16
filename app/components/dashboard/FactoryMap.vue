@@ -1052,16 +1052,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <UiBaseCard padding="none" class="flex flex-col" :class="props.fill ? 'h-full' : ''">
-    <div class="flex items-center justify-between border-b border-[#E6EEF9] bg-[#F5F9FF] px-5 py-4">
-      <div class="flex items-center gap-2.5">
-        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2F6FED] text-white">
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-          </svg>
-        </span>
-        <p class="text-lg font-bold tracking-tight text-[#0F1F52]">Factory Map</p>
+  <UiBaseCard padding="none" class="flex flex-col overflow-hidden" :class="props.fill ? 'h-full' : ''">
+    <div class="yz-panel-head flex items-center justify-between px-5 py-3">
+      <div class="flex items-center gap-2.5 text-white">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+        </svg>
+        <p class="text-lg font-bold tracking-tight">Factory Map</p>
       </div>
 
       <select
