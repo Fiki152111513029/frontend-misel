@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Bell, Search, Menu } from 'lucide-vue-next'
+import brandLogoSrc from '~/assets/images/bisaantar.jpeg'
 
-const { toggleMobile, toggleCollapse } = useSidebar()
+const { isCollapsed, isMobileOpen, toggleMobile, toggleCollapse } = useSidebar()
 const searchQuery = ref('')
 </script>
 
@@ -31,6 +32,28 @@ const searchQuery = ref('')
       >
         <Menu class="h-[18px] w-[18px]" />
       </button>
+
+      <!-- Stands in for the sidebar's branding while the sidebar is away:
+           shown only when it is closed, hidden again the moment it opens,
+           so the mark is never on screen twice. Two elements for the same
+           reason as the two buttons above — the breakpoints read different
+           state, isMobileOpen below lg and isCollapsed from lg up. v-show
+           rather than v-if so the file is fetched once and toggling costs
+           no flicker. -->
+      <img
+        v-show="!isMobileOpen"
+        :src="brandLogoSrc"
+        alt="Bisa Antar!"
+        class="h-9 w-auto flex-shrink-0 object-contain lg:hidden"
+        @error="($event.target as HTMLImageElement).style.display = 'none'"
+      />
+      <img
+        v-show="isCollapsed"
+        :src="brandLogoSrc"
+        alt="Bisa Antar!"
+        class="hidden h-9 w-auto flex-shrink-0 object-contain lg:block"
+        @error="($event.target as HTMLImageElement).style.display = 'none'"
+      />
       <LayoutAppBreadcrumb />
     </div>
     <!-- Right: Actions -->

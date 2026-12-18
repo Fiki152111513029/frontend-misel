@@ -45,10 +45,18 @@ export function useCustomTasks() {
   return { lookupCustomTask, releaseCustomTask, cancelReleasedTask }
 }
 
-// The All Tasks > Custom Tasks history. Polled by that page so a task that
-// is still running updates its status without a manual refresh.
-export function useCustomTaskRuns() {
-  const store = useCustomTaskRunsStore()
+/**
+ * One history page's worth of behaviour: load, poll, cancel.
+ *
+ * Shared by All Tasks > Task Custom and All Tasks > Task Manual, which
+ * differ only in which store they read — the two lists come from
+ * different endpoints behind different permissions, but everything a page
+ * does with them is the same.
+ */
+function useRunsList(
+  store: ReturnType<typeof useCustomTaskRunsStore>,
+  noun: string,
+) {
   const toast = useToast()
 
   async function fetchRuns(query?: Partial<CustomTaskRunQuery>) {
@@ -56,7 +64,7 @@ export function useCustomTaskRuns() {
     try {
       await store.loadRuns()
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Failed to load custom tasks')
+      toast.error(e instanceof ApiError ? e.message : `Failed to load ${noun}`)
     }
   }
 
@@ -72,10 +80,14 @@ export function useCustomTaskRuns() {
     }
   }
 
+  // One endpoint for both kinds: a Manual Task run is a row in the same
+  // table, and cancelling is the same act. It answers to
+  // custom-task.update either way, which is why the button on both pages
+  // is hidden without it.
   async function cancelRun(id: string) {
     try {
       const run = await cancelCustomTaskRunSvc(id)
-      toast.success(`Custom task ${run.code} cancelled`)
+      toast.success(`Task ${run.orderId} cancelled`)
       await fetchRuns()
       return true
     } catch (e) {
@@ -94,4 +106,15 @@ export function useCustomTaskRuns() {
     cancelRun,
     setFilters: store.setFilters,
   }
+}
+
+// The All Tasks > Task Custom history. Polled by that page so a task that
+// is still running updates its status without a manual refresh.
+export function useCustomTaskRuns() {
+  return useRunsList(useCustomTaskRunsStore(), 'custom tasks')
+}
+
+// The All Tasks > Task Manual history — same page, hand-built routes.
+export function useManualTaskRuns() {
+  return useRunsList(useManualTaskRunsStore(), 'manual tasks')
 }

@@ -12,9 +12,17 @@ interface Props {
   loading: boolean
   sortBy?: CustomTaskRunSortBy
   sortOrder?: CustomTaskRunSortOrder
+  /**
+   * 'manual' drops the Code and Name columns: every hand-built run is
+   * written with the same pair, so on that page they are two columns of
+   * the same two words repeated down the table.
+   */
+  variant?: 'custom' | 'manual'
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { variant: 'custom' })
+
+const isManual = computed(() => props.variant === 'manual')
 
 const emit = defineEmits<{
   sort: [patch: { sortBy: CustomTaskRunSortBy, sortOrder: CustomTaskRunSortOrder }]
@@ -25,10 +33,14 @@ const { hasPermission } = useAuth()
 
 // One list drives both the header and the cells below, so a non-sortable
 // column in the middle can never knock the two out of alignment.
-const columns = [
+const columns = computed(() => [
   { key: 'createdAt', label: 'Released', width: '150px', sortable: true },
-  { key: 'code', label: 'Code', width: '90px', sortable: true },
-  { key: 'name', label: 'Name', sortable: true },
+  ...(isManual.value
+    ? []
+    : [
+        { key: 'code', label: 'Code', width: '90px', sortable: true },
+        { key: 'name', label: 'Name', sortable: true },
+      ]),
   { key: 'orderId', label: 'Order ID', width: '190px', sortable: false },
   { key: 'modelProcessCode', label: 'Model Process Code', width: '170px', sortable: false },
   { key: 'taskPath', label: 'Route', sortable: false },
@@ -36,7 +48,7 @@ const columns = [
   { key: 'operator', label: 'Operator', width: '150px', sortable: false },
   { key: 'status', label: 'Status', width: '120px', sortable: false },
   { key: 'actions', label: 'Actions', width: '110px', sortable: false },
-]
+])
 
 // Only a run still in flight can be cancelled — the backend rejects the
 // rest anyway, so the button is hidden rather than left to fail.
@@ -121,7 +133,7 @@ function formatReleased(value: string) {
 
       <tr v-if="!loading && items.length === 0">
         <td :colspan="columns.length" class="py-12 text-center text-slate-400">
-          No custom tasks have been run yet
+          {{ isManual ? 'No manual tasks have been run yet' : 'No custom tasks have been run yet' }}
         </td>
       </tr>
       <template v-if="!loading">
@@ -133,12 +145,12 @@ function formatReleased(value: string) {
           <td class="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-600">
             {{ formatReleased(item.createdAt) }}
           </td>
-          <td class="px-4 py-3">
+          <td v-if="!isManual" class="px-4 py-3">
             <span class="inline-flex min-w-7 items-center justify-center rounded-lg bg-[#0F1F52] px-2 py-1 text-xs font-bold text-white">
               {{ item.code }}
             </span>
           </td>
-          <td class="px-4 py-3 text-sm font-medium text-[#0F1F52]">
+          <td v-if="!isManual" class="px-4 py-3 text-sm font-medium text-[#0F1F52]">
             {{ item.name }}
           </td>
           <td class="px-4 py-3 font-mono text-xs text-slate-500">

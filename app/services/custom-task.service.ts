@@ -71,6 +71,19 @@ export async function fetchCustomTaskRuns(
   })) as CustomTaskRunListResult
 }
 
+// The same history narrowed to hand-built routes — the All Tasks > Task
+// Manual page. A separate endpoint rather than a filter on the one above,
+// because the two are behind different permissions: this one answers to
+// manual-task.read.
+export async function fetchManualTaskRuns(
+  query: CustomTaskRunQuery = {},
+): Promise<CustomTaskRunListResult> {
+  const { $http } = useNuxtApp()
+  return (await $http.get('/custom-tasks/manual/runs', {
+    params: query,
+  })) as CustomTaskRunListResult
+}
+
 // Marks a run cancelled in our own database. RCS has no cancel endpoint in
 // this integration, so the robot itself is not stopped.
 export async function cancelCustomTaskRun(id: string): Promise<CustomTaskRun> {

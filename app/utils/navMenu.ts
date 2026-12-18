@@ -46,6 +46,11 @@ export const NAV_MENUS: MenuEntry[] = [
       { title: 'Tasks', path: '/dashboard/tasks', permission: 'task.read' },
       { title: 'Task Trolley Activities', path: '/dashboard/task-trolley-activities', permission: 'trolley-activity.read' },
       { title: 'Task Custom', path: '/dashboard/custom-tasks', permission: 'custom-task.read' },
+      // Its own permission, like the sending page under Control System:
+      // a hand-built route goes anywhere on the map, so who may read that
+      // history is a separate question from who may read the registered
+      // one. Task Custom still lists both.
+      { title: 'Task Manual', path: '/dashboard/manual-tasks', permission: 'manual-task.read' },
     ],
   },
   {
