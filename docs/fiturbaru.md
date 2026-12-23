@@ -1,2 +1,1 @@
-saya ingin  hapus saja YAZAKI
-PT. JATIM AUTOCOMP INDONESIA didashboard 
+saya ingin difactory map yang berada dilive map saya tidak ingin menggunakan websocket agar berjalannya smoth halus dan tidak seperti teleportasi jalannya agv gimana caranya dan saya ingin untuk icon robotnya namanya tampil salalu dimap nya
