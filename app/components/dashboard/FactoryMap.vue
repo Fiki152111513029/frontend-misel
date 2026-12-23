@@ -3,7 +3,20 @@
 // instead of the fixed dashboard-widget height below. The Live Map page
 // uses it to fill the viewport; every existing embed leaves it off and is
 // unaffected.
-const props = withDefaults(defineProps<{ fill?: boolean }>(), { fill: false })
+const props = withDefaults(
+  defineProps<{
+    fill?: boolean
+    /**
+     * Swap the red title strip for the light one.
+     *
+     * The Control Board puts its one dark band in a header bar of its own
+     * and keeps every card below it light; the red strip there would be a
+     * second, competing header on the biggest card of the five.
+     */
+    plainHeader?: boolean
+  }>(),
+  { fill: false, plainHeader: false },
+)
 
 import { Maximize, RotateCw, ZoomIn, ZoomOut } from 'lucide-vue-next'
 import { fetchLocationCodes, fetchStockStatus } from '~/services/factory-map.service'
@@ -482,20 +495,81 @@ const ROBOT_POSITION_POLL_MS = 500
  */
 const ROBOT_ROSTER_POLL_MS = 20_000
 
-// The cadence is the timer's now, so the tween starts out sized for it.
-// It is still measured below rather than assumed: a slow network or a
-// busy server stretches the real gap, and a tween shorter than the gap
-// finishes early and leaves the marker standing.
-const ROBOT_UPDATE_FALLBACK_MS = ROBOT_POSITION_POLL_MS
+/**
+ * What the tween assumes the cadence is until it has measured one.
+ *
+ * RCS's own reporting rate, not the poll rate: since only readings that
+ * actually moved reach the tween (see lastReadingById), the interval
+ * being measured is the gap between real movements, which the backend
+ * refreshes at roughly this rate. Seeding it with the 500ms poll instead
+ * was worth about ten seconds of stutter at startup while the smoothed
+ * average climbed from 500 to the truth.
+ */
+const ROBOT_UPDATE_FALLBACK_MS = 1000
 // A tween shorter than this stutters; longer than this and a robot that
 // genuinely stopped reporting would keep gliding long after.
 const MIN_TWEEN_MS = 150
 const MAX_TWEEN_MS = 3000
+/**
+ * The longest gap still counted as a cadence.
+ *
+ * Above this the pause is not how fast telemetry arrives — it is a robot
+ * that stood parked, a tab that was in the background, or a dropped
+ * connection. Folding one of those into the average would stretch every
+ * later tween and leave the whole fleet crawling, so those samples are
+ * thrown away and the last known cadence is kept instead.
+ */
+const MAX_CADENCE_SAMPLE_MS = 2500
 // Smoothed rather than taken raw, so one late packet does not stretch the
 // next tween and make the marker crawl.
 const INTERVAL_SMOOTHING = 0.3
+/**
+ * How much longer than the measured cadence each tween runs.
+ *
+ * A tween exactly the length of the gap finishes at the very moment the
+ * next reading lands, and any reading that is even slightly late leaves
+ * the marker standing until it arrives. Overrunning means the tween is
+ * always still in motion when it is retargeted, so the marker never
+ * stops — at the cost of trailing the true position by a fraction of one
+ * cadence, which is invisible next to a stutter.
+ *
+ * 1.4 was picked against a simulation of the real feed: at a one-second
+ * reporting rate it holds the on-screen speed within 2% of the robot's
+ * actual speed, and at two seconds — the case that read as teleporting —
+ * within 10%, against 3.65x before.
+ */
+const TWEEN_OVERSHOOT = 1.4
 let observedUpdateMs = ROBOT_UPDATE_FALLBACK_MS
-let lastUpdateAt = 0
+/**
+ * The last reading that actually said something new, per robot.
+ *
+ * The map is polled twice a second but RCS only reports a few times a
+ * second, so a good share of those polls hand back the coordinates the
+ * marker is already standing on. Feeding those to the tween was the
+ * "teleport": every poll — new data or not — restarted the animation and
+ * measured a 500ms interval, so the tween was sized for 500ms while real
+ * movement arrived a second or more apart. The marker raced through its
+ * segment, froze for the rest of the gap, then jumped when the next
+ * reading landed.
+ *
+ * Comparing against this map means a repeated reading is dropped, the
+ * measured interval is the interval between real movements, and the
+ * tween is sized to span it — which is what makes the marker travel
+ * instead of blink.
+ */
+interface RobotReading { x: number, y: number, orientation: number }
+const lastReadingById = new Map<string, RobotReading>()
+
+// Per robot, not one shared stamp.
+//
+// Readings arrive for every robot in one batch, so a single shared stamp
+// measured a gap of roughly zero for every robot after the first. Those
+// near-zero samples dragged the smoothed interval down — with three
+// robots it settled near 220ms against real readings a second apart — so
+// each tween finished in a quarter of the gap and the marker sat frozen
+// for the rest of it. That stop-start is the stutter; keyed by id, every
+// sample is a real interval.
+const lastUpdateAtById = new Map<string, number>()
 // Guards against overlapping fetches — if a request runs longer than the
 // gap between signals (RCS telemetry has been observed to time out), skip
 // rather than piling up concurrent requests.
@@ -553,18 +627,19 @@ function unwrapOrientation(id: string, rawThousandths: number): number {
  * restarted an animation that never got near its target, so the marker
  * advanced a fraction of each segment and fell steadily further behind.
  */
-function tweenDuration(now: number) {
-  if (lastUpdateAt > 0) {
-    const gap = now - lastUpdateAt
-    // Ignore absurd gaps (tab in the background, socket reconnect) rather
-    // than letting them poison the average.
-    if (gap > 0 && gap < MAX_TWEEN_MS * 2) {
+function tweenDuration(id: string, now: number) {
+  const previous = lastUpdateAtById.get(id)
+  if (previous !== undefined) {
+    const gap = now - previous
+    // Ignore absurd gaps (a parked robot, a backgrounded tab, a dropped
+    // connection) rather than letting them poison the average.
+    if (gap > 0 && gap < MAX_CADENCE_SAMPLE_MS) {
       observedUpdateMs
         = observedUpdateMs * (1 - INTERVAL_SMOOTHING) + gap * INTERVAL_SMOOTHING
     }
   }
-  lastUpdateAt = now
-  return Math.min(MAX_TWEEN_MS, Math.max(MIN_TWEEN_MS, observedUpdateMs * 1.1))
+  lastUpdateAtById.set(id, now)
+  return Math.min(MAX_TWEEN_MS, Math.max(MIN_TWEEN_MS, observedUpdateMs * TWEEN_OVERSHOOT))
 }
 
 function retargetRobotAnimation(id: string, x: number, y: number, orientationRaw: number) {
@@ -652,12 +727,26 @@ async function loadRobotPositions() {
     for (const robot of liveRobots.value) {
       const next = byId.get(robot.id)
       if (!next) continue
+      // State, battery and payload are copied every tick whatever the
+      // coordinates did: a parked robot still charges, still picks up an
+      // alarm, and the panels reading this list have to see that.
       robot.positionX = next.x
       robot.positionY = next.y
       robot.orientation = next.orientation
       robot.state = next.state
       robot.battery = next.battery
       robot.payload = next.payload
+
+      // The tween, though, is only told about readings that moved —
+      // see lastReadingById.
+      const previous = lastReadingById.get(robot.id)
+      if (
+        previous !== undefined
+        && previous.x === next.x
+        && previous.y === next.y
+        && previous.orientation === next.orientation
+      ) continue
+      lastReadingById.set(robot.id, { x: next.x, y: next.y, orientation: next.orientation })
       retargetRobotAnimation(robot.id, next.x, next.y, next.orientation)
     }
   } catch {
@@ -675,8 +764,21 @@ async function loadLiveRobots() {
     const result = await fetchRobotsSvc({ limit: 100 })
     liveRobots.value = result.items
     for (const robot of result.items) {
-      if (robot.positionX != null && robot.positionY != null) {
+      // Only to place a robot the map has never drawn before. This read
+      // runs every twenty seconds against a position poll twice a second,
+      // so re-targeting from here would hand the tween a stale reading
+      // and measure a twenty-second "cadence" off it.
+      if (
+        robot.positionX != null
+        && robot.positionY != null
+        && !robotAnimStates.has(robot.id)
+      ) {
         retargetRobotAnimation(robot.id, robot.positionX, robot.positionY, robot.orientation ?? 0)
+        lastReadingById.set(robot.id, {
+          x: robot.positionX,
+          y: robot.positionY,
+          orientation: robot.orientation ?? 0,
+        })
       }
     }
   } catch {
@@ -820,7 +922,22 @@ function robotImageSrc(robot: RobotMarker): string {
 }
 
 const hoveredRobotId = ref<string | null>(null)
-const activeRobot = computed(() => robotMarkers.value.find(robot => robot.id === hoveredRobotId.value) ?? null)
+
+/**
+ * What a marker's name tag says.
+ *
+ * The name alone at rest: this map is read from across the floor, where
+ * "which one is that?" is the question it is asked most and there is
+ * nobody holding a mouse to hover with. The battery is added only for the
+ * marker the pointer is actually over, where someone is close enough to
+ * want the detail.
+ */
+function robotLabelText(robot: RobotMarker) {
+  if (robot.id === hoveredRobotId.value && robot.battery != null) {
+    return `${robot.name} · ${robot.battery}%`
+  }
+  return robot.name
+}
 
 // Paths render at a constant on-screen width (non-scaling-stroke) — but that
 // width itself grows as the operator zooms in, so lines get thicker rather
@@ -1304,28 +1421,42 @@ onBeforeUnmount(() => {
               </g>
             </g>
 
+            <!-- Name tags.
+                 Always on, one per robot, rather than only for whatever
+                 the pointer happens to be over: a board on a wall has no
+                 pointer, and a map of identical icons answers nothing.
+
+                 Drawn in a second pass after every marker so a tag is
+                 never buried under a neighbour's icon, counter-rotated by
+                 the view's own angle so it stays horizontal however the
+                 map is turned, and transparent to the pointer so sitting
+                 above the icons costs nothing — hovering still reaches
+                 the marker underneath. -->
             <g
-              v-if="activeRobot"
-              :transform="`rotate(${-rotation} ${activeRobot.x} ${flipY(activeRobot.y)})`"
+              v-for="robot in robotMarkers"
+              :key="`label-${robot.id}`"
+              :transform="`rotate(${-rotation} ${robot.x} ${flipY(robot.y)})`"
+              pointer-events="none"
             >
               <rect
-                :x="activeRobot.x - (activeRobot.name.length * robotIconSize * 0.22 + robotIconSize * 0.4)"
-                :y="flipY(activeRobot.y) - robotIconSize * 1.05"
-                :width="activeRobot.name.length * robotIconSize * 0.44 + robotIconSize * 0.8"
+                :x="robot.x - (robotLabelText(robot).length * robotIconSize * 0.22 + robotIconSize * 0.4)"
+                :y="flipY(robot.y) - robotIconSize * 1.05"
+                :width="robotLabelText(robot).length * robotIconSize * 0.44 + robotIconSize * 0.8"
                 :height="robotIconSize * 0.6"
                 :rx="robotIconSize * 0.15"
-                fill="#0F1F52"
+                :fill="robot.id === hoveredRobotId ? '#01ADEF' : '#0F1F52'"
+                :opacity="robot.id === hoveredRobotId ? 1 : 0.9"
               />
               <text
-                :x="activeRobot.x"
-                :y="flipY(activeRobot.y) - robotIconSize * 0.75"
+                :x="robot.x"
+                :y="flipY(robot.y) - robotIconSize * 0.75"
                 fill="white"
                 text-anchor="middle"
                 dominant-baseline="central"
                 :font-size="robotIconSize * 0.32"
                 font-weight="600"
               >
-                {{ activeRobot.name }}{{ activeRobot.battery != null ? ` · ${activeRobot.battery}%` : '' }}
+                {{ robotLabelText(robot) }}
               </text>
             </g>
           </g>

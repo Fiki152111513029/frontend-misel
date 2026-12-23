@@ -7,7 +7,20 @@ import type { FleetStatusRow } from '~/types/robot'
 // would have meant a second copy of the loading, scoping and realtime
 // wiring below — all of which must stay identical, since both forms are on
 // screen at once on Live Map.
-const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+const props = withDefaults(
+  defineProps<{
+    compact?: boolean
+    /**
+     * Header colour while compact. Mirrors PanelShell's own `surface`,
+     * because this table sits in a row with those panels and the two have
+     * to be able to agree on which board they are on.
+     */
+    surface?: 'white' | 'blue'
+  }>(),
+  { compact: false, surface: 'blue' },
+)
+
+const isBlue = computed(() => props.surface === 'blue')
 
 const rows = ref<FleetStatusRow[]>([])
 const loading = ref(true)
@@ -109,14 +122,20 @@ function batteryColor(battery: number) {
     <!-- Matches PanelShell's blue-header card by hand: this table predates
          that component and renders its own chrome, so the two have to be
          kept looking alike deliberately. -->
-    <div class="flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#0B2A6B] bg-[#0E3270] px-4 py-3">
+    <div
+      class="flex flex-shrink-0 items-center justify-between gap-2 border-b px-4 py-3"
+      :class="isBlue ? 'border-[#0B2A6B] bg-[#0E3270]' : 'border-[#E6EEF9] bg-[#F5F9FF]'"
+    >
       <div class="flex min-w-0 items-center gap-2">
         <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-[#2F6FED] text-white">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5v9H3.75zM7.5 16.5v2.25M16.5 16.5v2.25" />
           </svg>
         </span>
-        <p class="truncate text-sm font-bold tracking-tight text-white">AMR Status</p>
+        <p
+          class="truncate text-sm font-bold tracking-tight"
+          :class="isBlue ? 'text-white' : 'text-[#0F1F52]'"
+        >AMR Status</p>
       </div>
       <DashboardPanelsPageStepper :page="page" :page-count="pageCount" @step="stepPage" />
     </div>

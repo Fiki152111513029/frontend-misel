@@ -6,8 +6,20 @@ import type { Robot } from '~/types/robot'
 // no areaId — so "on this map" means "this map draws a node with that
 // code", exactly the rule the map itself uses to place charger icons.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{
+    standalone?: boolean
+    last?: boolean
+    /**
+     * Header colour while standalone.
+     *
+     * Live Map's board keeps the dark strip it has always had; the
+     * Control Board is a light board under one dark header bar of its
+     * own, where a second dark strip on every panel would read as five
+     * competing headers instead of one board.
+     */
+    surface?: 'white' | 'blue'
+  }>(),
+  { standalone: false, last: false, surface: 'blue' },
 )
 
 const dashboardFilters = useDashboardFiltersStore()
@@ -63,7 +75,7 @@ useRealtime(['robots', 'stock'], loadRobots)
     :standalone="props.standalone"
     :last="props.last"
     title="Charger Status"
-    :surface="props.standalone ? 'blue' : 'white'"
+    :surface="props.standalone ? props.surface : 'white'"
   >
     <template #icon>
       <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -79,7 +91,10 @@ useRealtime(['robots', 'stock'], loadRobots)
         {{ hubs.length }} Slots Total
       </span>
       <div v-else class="flex items-center gap-2">
-        <span class="whitespace-nowrap text-[11px] font-medium text-sky-200">{{ hubs.length }} slots</span>
+        <span
+          class="whitespace-nowrap text-[11px] font-medium"
+          :class="props.surface === 'blue' ? 'text-sky-200' : 'text-slate-500'"
+        >{{ hubs.length }} slots</span>
         <DashboardPanelsPageStepper :page="page" :page-count="pageCount" @step="stepPage" />
       </div>
     </template>

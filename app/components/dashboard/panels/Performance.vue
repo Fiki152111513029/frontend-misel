@@ -16,8 +16,20 @@ import { fetchTaskStatusSummary } from '~/services/webhook-log.service'
 // resolved to an areaId server-side). The only panel scoped to the day
 // picker too — the other three are live readings with no history behind them.
 const props = withDefaults(
-  defineProps<{ standalone?: boolean, last?: boolean }>(),
-  { standalone: false, last: false },
+  defineProps<{
+    standalone?: boolean
+    last?: boolean
+    /**
+     * Header colour while standalone.
+     *
+     * Live Map's board keeps the dark strip it has always had; the
+     * Control Board is a light board under one dark header bar of its
+     * own, where a second dark strip on every panel would read as five
+     * competing headers instead of one board.
+     */
+    surface?: 'white' | 'blue'
+  }>(),
+  { standalone: false, last: false, surface: 'blue' },
 )
 
 const { isDark } = useTheme()
@@ -193,7 +205,7 @@ watch(
     :standalone="props.standalone"
     :last="props.last"
     :title="props.standalone ? 'AMR Performance' : 'Performance'"
-    :surface="props.standalone ? 'blue' : 'white'"
+    :surface="props.standalone ? props.surface : 'white'"
   >
     <template #icon>
       <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -210,7 +222,7 @@ watch(
     <template #badge>
       <p
         class="whitespace-nowrap text-xs font-semibold"
-        :class="props.standalone ? 'text-sky-200' : 'text-slate-500'"
+        :class="props.standalone && props.surface === 'blue' ? 'text-sky-200' : 'text-slate-500'"
       >
         Total : {{ props.standalone ? fleetTotal : total }}
       </p>
