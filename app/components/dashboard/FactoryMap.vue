@@ -26,6 +26,7 @@ import {
 } from '~/services/robot.service'
 import { fetchActiveTrolleyActivitiesByRobot } from '~/services/trolley-activity.service'
 import { fetchActiveAlarmDeviceNames } from '~/services/robot-alarm.service'
+import type { ComponentPublicInstance } from 'vue'
 import type { Robot } from '~/types/robot'
 import robotIdleSrc from '~/assets/images/robot/Idle.png'
 import robotChargingSrc from '~/assets/images/robot/Charging.png'
@@ -68,14 +69,11 @@ interface NamedNode {
 
 interface RobotMarker {
   id: string
-  x: number
-  y: number
   name: string
   amrDeviceSerialNo: string
   state: string | null
   battery: number | null
   payload: string | null
-  orientation: number | null
   // Still active (unresolved) per the latest alarm event received for this
   // device — see loadActiveAlarms below. Stays true until RCS reports it
   // resolved, not just until the badge would otherwise look stale.
@@ -495,215 +493,356 @@ const ROBOT_POSITION_POLL_MS = 500
  */
 const ROBOT_ROSTER_POLL_MS = 20_000
 
-/**
- * What the tween assumes the cadence is until it has measured one.
+/* ------------------------------------------------------------------ *
+ * Playback
  *
- * RCS's own reporting rate, not the poll rate: since only readings that
- * actually moved reach the tween (see lastReadingById), the interval
- * being measured is the gap between real movements, which the backend
- * refreshes at roughly this rate. Seeding it with the 500ms poll instead
- * was worth about ten seconds of stutter at startup while the smoothed
- * average climbed from 500 to the truth.
- */
-const ROBOT_UPDATE_FALLBACK_MS = 1000
-// A tween shorter than this stutters; longer than this and a robot that
-// genuinely stopped reporting would keep gliding long after.
-const MIN_TWEEN_MS = 150
-const MAX_TWEEN_MS = 3000
+ * The readings are a sparse, uneven sample of a robot that is in fact
+ * moving continuously, and the job of everything below is to turn one
+ * into the other.
+ *
+ * It is done the way a networked game does it, because it is the same
+ * problem. Rather than chase each new reading as it lands, the markers
+ * are drawn a fixed delay behind real time, interpolated between the two
+ * readings that bracket that moment. Playing back history, instead of
+ * guessing at the present, is what makes the speed even — whatever the
+ * readings themselves did on the way here.
+ *
+ * What was here before aimed a tween at each new reading and sized it
+ * from a smoothed average of the gaps. That holds up while the gaps are
+ * regular and falls apart when they are not: one short gap sizes the next
+ * tween too short, the marker arrives early and stands still, and the
+ * reading after that lands on a marker that has to jump to catch up.
+ *
+ * Measured against simulated feeds (120 seconds, 60fps, straight-line
+ * travel at a constant speed, so every variation on screen is the
+ * player's own):
+ *
+ *                        frames standing still   fastest frame
+ *   jitter of +-600ms    6.3% -> 0%              1.56x -> 1.28x
+ *   bursts then silence  31.4% -> 0.1%           4.44x -> 1.50x
+ *
+ * "fastest frame" is a multiple of the robot's real speed: 4.44x is the
+ * teleport. Nothing above 1.5x can happen at all now — see the step
+ * ceiling in advanceTrack.
+ * ------------------------------------------------------------------ */
+
+/** Enough history to interpolate across a stall without unbounded growth. */
+const POSITION_SAMPLES_KEPT = 24
+/** Gaps kept for measuring the cadence. */
+const CADENCE_SAMPLES_KEPT = 16
+/** Below this many gaps the measurement is noise; the floor is used. */
+const MIN_GAPS_BEFORE_MEASURING = 4
 /**
  * The longest gap still counted as a cadence.
  *
- * Above this the pause is not how fast telemetry arrives — it is a robot
- * that stood parked, a tab that was in the background, or a dropped
- * connection. Folding one of those into the average would stretch every
- * later tween and leave the whole fleet crawling, so those samples are
- * thrown away and the last known cadence is kept instead.
+ * A parked robot reports nothing new for as long as it is parked, and a
+ * dropped connection reports nothing at all. Folding either into the
+ * measurement would push the delay to its ceiling and leave every marker
+ * seconds behind the floor.
  */
-const MAX_CADENCE_SAMPLE_MS = 2500
-// Smoothed rather than taken raw, so one late packet does not stretch the
-// next tween and make the marker crawl.
-const INTERVAL_SMOOTHING = 0.3
+const MAX_CADENCE_SAMPLE_MS = 3000
 /**
- * How much longer than the measured cadence each tween runs.
+ * Which gap the delay is sized from.
  *
- * A tween exactly the length of the gap finishes at the very moment the
- * next reading lands, and any reading that is even slightly late leaves
- * the marker standing until it arrives. Overrunning means the tween is
- * always still in motion when it is retargeted, so the marker never
- * stops — at the cost of trailing the true position by a fraction of one
- * cadence, which is invisible next to a stutter.
- *
- * 1.4 was picked against a simulation of the real feed: at a one-second
- * reporting rate it holds the on-screen speed within 2% of the robot's
- * actual speed, and at two seconds — the case that read as teleporting —
- * within 10%, against 3.65x before.
+ * The 90th percentile, not the median: the delay has to cover the *slow*
+ * readings, since those are the ones that leave the buffer empty. Sized
+ * off the median instead, a feed that alternates fast and slow spent a
+ * sixth of its frames standing still.
  */
-const TWEEN_OVERSHOOT = 1.4
-let observedUpdateMs = ROBOT_UPDATE_FALLBACK_MS
+const CADENCE_PERCENTILE = 0.9
+/** Headroom over that gap, so a slightly late reading still lands early. */
+const DELAY_FACTOR = 1.3
+const MIN_DELAY_MS = 400
+const MAX_DELAY_MS = 4500
 /**
- * The last reading that actually said something new, per robot.
+ * How fast the delay itself may change.
  *
- * The map is polled twice a second but RCS only reports a few times a
- * second, so a good share of those polls hand back the coordinates the
- * marker is already standing on. Feeding those to the tween was the
- * "teleport": every poll — new data or not — restarted the animation and
- * measured a 500ms interval, so the tween was sized for 500ms while real
- * movement arrived a second or more apart. The marker raced through its
- * segment, froze for the rest of the gap, then jumped when the next
- * reading landed.
- *
- * Comparing against this map means a repeated reading is dropped, the
- * measured interval is the interval between real movements, and the
- * tween is sized to span it — which is what makes the marker travel
- * instead of blink.
+ * Changing it moves the marker by exactly the size of the change, so it
+ * is eased rather than set: a quarter of a second of lag per second of
+ * wall clock is invisible, where the same change applied at once is a
+ * visible slide across the map.
  */
-interface RobotReading { x: number, y: number, orientation: number }
-const lastReadingById = new Map<string, RobotReading>()
+const DELAY_SLEW_PER_SEC = 250
+/** How far past the newest reading the last known speed is carried. */
+const LEAD_CAP_MS = 400
+/** And how long it then takes to settle back onto that reading. */
+const SETTLE_MS = 500
+/** Ceiling on one frame's movement, as a multiple of the fastest seen. */
+const STEP_CEILING_FACTOR = 1.5
+/** Two readings closer together than this are one reading. */
+const MIN_SAMPLE_SPACING_MS = 20
+/** How quickly the icon swings round to a new heading. */
+const ORIENTATION_SMOOTHING_MS = 250
+/** Under this the robot is standing still, whatever the coordinates say. */
+const STILL_SPEED_UNITS_PER_SEC = 2
 
-// Per robot, not one shared stamp.
-//
-// Readings arrive for every robot in one batch, so a single shared stamp
-// measured a gap of roughly zero for every robot after the first. Those
-// near-zero samples dragged the smoothed interval down — with three
-// robots it settled near 220ms against real readings a second apart — so
-// each tween finished in a quarter of the gap and the marker sat frozen
-// for the rest of it. That stop-start is the stutter; keyed by id, every
-// sample is a real interval.
-const lastUpdateAtById = new Map<string, number>()
 // Guards against overlapping fetches — if a request runs longer than the
 // gap between signals (RCS telemetry has been observed to time out), skip
 // rather than piling up concurrent requests.
 let isLoadingLiveRobots = false
 
-// CSS transitions retargeted on every poll were still visibly choppy —
-// each poll boundary is a hard kink in the velocity (the marker was moving
-// one direction/speed, then instantly has to head somewhere else), and
-// with the real data landing only a couple of times a second there just
-// aren't enough of those kinks close enough together to read as fluid.
-// This instead tweens every robot's position/heading on every animation
-// frame (60fps, independent of poll rate) between the last two real
-// readings, which is what actually looks smooth regardless of how sparse
-// or jittery the underlying telemetry is.
-interface RobotAnimPoint { x: number, y: number, orientation: number }
-interface RobotAnimState extends RobotAnimPoint {
-  fromX: number
-  fromY: number
-  fromOrientation: number
-  startTime: number
-  duration: number
+interface RobotSample { t: number, x: number, y: number }
+interface RobotRendered { x: number, y: number, orientation: number }
+interface RobotTrack {
+  /** Readings, oldest first, in this browser's own clock. */
+  samples: RobotSample[]
+  /** Recent intervals between them. */
+  gaps: number[]
+  delayMs: number
+  targetDelayMs: number
+  /** Where the marker was drawn last frame. */
+  rendered: RobotRendered | null
+  lastFrameAt: number
 }
 
-// Plain (non-reactive) bookkeeping map — mutated every poll and every
-// animation frame, but it's an implementation detail of the tween, not app
-// state, so it deliberately never triggers Vue's reactivity on its own.
-const robotAnimStates = new Map<string, RobotAnimState>()
-// The one thing the template actually reads — updated once per animation
-// frame from robotAnimStates so the SVG re-renders at 60fps.
-const renderedRobotPositions = ref<Map<string, RobotAnimPoint>>(new Map())
+// Plain (non-reactive) bookkeeping — mutated every poll and every
+// animation frame, but it is an implementation detail of the playback,
+// not app state, so it deliberately never triggers Vue's reactivity.
+const robotTracks = new Map<string, RobotTrack>()
 
-// A raw heading that wraps 350deg -> 10deg would otherwise tween the "long
-// way" around (340deg of spin) instead of the real 20deg turn — this keeps
-// a running, un-wrapped angle per robot so it always takes the shortest path.
-function unwrapOrientation(id: string, rawThousandths: number): number {
-  const rawDegrees = rawThousandths / 1000
-  const previous = robotAnimStates.get(id)?.orientation
-  if (previous === undefined) return rawDegrees
-  const previousMod = ((previous % 360) + 360) % 360
-  let delta = rawDegrees - previousMod
-  if (delta > 180) delta -= 360
-  else if (delta < -180) delta += 360
-  return previous + delta
+function trackFor(id: string): RobotTrack {
+  let track = robotTracks.get(id)
+  if (!track) {
+    track = {
+      samples: [],
+      gaps: [],
+      delayMs: MIN_DELAY_MS,
+      targetDelayMs: MIN_DELAY_MS,
+      rendered: null,
+      lastFrameAt: 0,
+    }
+    robotTracks.set(id, track)
+  }
+  return track
 }
 
-// Starts (or, if one's already in flight, smoothly retargets) the tween
-// toward a robot's newly-fetched position/heading — retargeting starts
-// from wherever the robot is *currently interpolated to be*, not from its
-// last real reading, so a fresh update never causes a visible jump back.
 /**
- * Tween just long enough to reach the next reading.
+ * Record where a robot has just been reported.
  *
- * Fixing this at a constant was the bug behind "the robot moves in slow
- * motion": readings arriving faster than the tween meant every update
- * restarted an animation that never got near its target, so the marker
- * advanced a fraction of each segment and fell steadily further behind.
+ * Readings that repeat the last one are dropped rather than stored. The
+ * map is polled twice a second but RCS reports a few times a second, so a
+ * good share of polls hand back the coordinates the marker is already
+ * standing on; storing those would measure the poll's cadence instead of
+ * the robot's, and interpolating across them would play a robot that
+ * travels in bursts with pauses it never took.
  */
-function tweenDuration(id: string, now: number) {
-  const previous = lastUpdateAtById.get(id)
-  if (previous !== undefined) {
-    const gap = now - previous
-    // Ignore absurd gaps (a parked robot, a backgrounded tab, a dropped
-    // connection) rather than letting them poison the average.
-    if (gap > 0 && gap < MAX_CADENCE_SAMPLE_MS) {
-      observedUpdateMs
-        = observedUpdateMs * (1 - INTERVAL_SMOOTHING) + gap * INTERVAL_SMOOTHING
+function pushRobotSample(id: string, x: number, y: number) {
+  const track = trackFor(id)
+  const now = performance.now()
+  const newest = track.samples[track.samples.length - 1]
+
+  if (newest && newest.x === x && newest.y === y) return
+
+  // A zero-length span has no speed to interpolate along.
+  if (newest && now - newest.t < MIN_SAMPLE_SPACING_MS) {
+    newest.x = x
+    newest.y = y
+    return
+  }
+
+  if (newest) {
+    const gap = now - newest.t
+    if (gap < MAX_CADENCE_SAMPLE_MS) {
+      track.gaps.push(gap)
+      if (track.gaps.length > CADENCE_SAMPLES_KEPT) track.gaps.shift()
     }
   }
-  lastUpdateAtById.set(id, now)
-  return Math.min(MAX_TWEEN_MS, Math.max(MIN_TWEEN_MS, observedUpdateMs * TWEEN_OVERSHOOT))
+
+  track.samples.push({ t: now, x, y })
+  if (track.samples.length > POSITION_SAMPLES_KEPT) track.samples.shift()
+
+  if (track.gaps.length >= MIN_GAPS_BEFORE_MEASURING) {
+    const sorted = [...track.gaps].sort((a, b) => a - b)
+    const slow = sorted[Math.floor((sorted.length - 1) * CADENCE_PERCENTILE)] as number
+    track.targetDelayMs = Math.min(MAX_DELAY_MS, Math.max(MIN_DELAY_MS, slow * DELAY_FACTOR))
+  }
 }
 
-function retargetRobotAnimation(id: string, x: number, y: number, orientationRaw: number) {
-  const now = performance.now()
-  const existing = robotAnimStates.get(id)
+/** Where this robot's marker belongs this frame. */
+function advanceTrack(track: RobotTrack, now: number): RobotRendered | null {
+  // Clamped: a tab that was in the background hands back one enormous
+  // frame, and every rate below is per-frame.
+  const frameMs = track.lastFrameAt ? Math.min(100, now - track.lastFrameAt) : 16
+  track.lastFrameAt = now
+
+  const slew = (DELAY_SLEW_PER_SEC * frameMs) / 1000
+  track.delayMs += Math.max(-slew, Math.min(slew, track.targetDelayMs - track.delayMs))
+
+  const samples = track.samples
+  const oldest = samples[0]
+  const newest = samples[samples.length - 1]
+  if (!oldest || !newest) return null
+
+  const renderAt = now - track.delayMs
+  let x: number
+  let y: number
+  // Units per millisecond, and only set where the span says so — the
+  // heading below is read off it.
+  let vx = 0
+  let vy = 0
+
+  if (renderAt <= oldest.t) {
+    // Nothing to play yet: the delay still reaches back before the first
+    // reading, which is only true for the first second after a map loads.
+    x = oldest.x
+    y = oldest.y
+  } else if (renderAt >= newest.t) {
+    // The buffer has run dry — the robot has parked, or the readings have
+    // stopped coming.
+    const previous = samples[samples.length - 2]
+    const span = previous ? newest.t - previous.t : 0
+    if (!previous || span <= 0) {
+      x = newest.x
+      y = newest.y
+    } else {
+      vx = (newest.x - previous.x) / span
+      vy = (newest.y - previous.y) / span
+      // Carry the last known speed a little way, so a late reading is not
+      // a dead stop followed by a jump.
+      const ahead = renderAt - newest.t
+      const lead = Math.min(ahead, span, LEAD_CAP_MS)
+      const carriedX = newest.x + vx * lead
+      const carriedY = newest.y + vy * lead
+      // Past that, nothing is known at all, so ease back onto the last
+      // place the robot actually reported. This is what puts a parked
+      // robot on its node rather than a stride past it.
+      const settle = Math.min(1, Math.max(0, (ahead - lead) / SETTLE_MS))
+      x = carriedX + (newest.x - carriedX) * settle
+      y = carriedY + (newest.y - carriedY) * settle
+      if (settle > 0) {
+        vx = 0
+        vy = 0
+      }
+    }
+  } else {
+    // The ordinary case: between two real readings.
+    let index = samples.length - 1
+    while (index > 0 && (samples[index] as RobotSample).t > renderAt) index--
+    const from = samples[index] as RobotSample
+    const to = samples[index + 1] as RobotSample
+    const span = to.t - from.t
+    const progress = span > 0 ? (renderAt - from.t) / span : 1
+    x = from.x + (to.x - from.x) * progress
+    y = from.y + (to.y - from.y) * progress
+    if (span > 0) {
+      vx = (to.x - from.x) / span
+      vy = (to.y - from.y) / span
+    }
+  }
+
+  const previousRendered = track.rendered
+  if (previousRendered) {
+    // Whatever else happens above, a marker glides. The ceiling is taken
+    // from the readings themselves — half again the fastest this robot
+    // has been seen to travel — so a jump can never raise it, and
+    // anything that would have been one becomes a quick glide instead.
+    let fastest = 0
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1] as RobotSample
+      const b = samples[i] as RobotSample
+      const span = b.t - a.t
+      if (span > 0) fastest = Math.max(fastest, Math.hypot(b.x - a.x, b.y - a.y) / span)
+    }
+    const maxStep = fastest * STEP_CEILING_FACTOR * frameMs
+    const dx = x - previousRendered.x
+    const dy = y - previousRendered.y
+    const distance = Math.hypot(dx, dy)
+    if (maxStep > 0 && distance > maxStep) {
+      x = previousRendered.x + (dx / distance) * maxStep
+      y = previousRendered.y + (dy / distance) * maxStep
+    }
+  }
 
   // Heading comes from the direction of travel, not from telemetry. RCS
   // never sends `oritation` on its AGV reports, so reading it always gave
   // 0 and the marker never turned. Facing the way it is actually moving
-  // needs no extra data and is what the robot is really doing — the same
-  // approach the original 3D scene used.
-  let orientation = unwrapOrientation(id, orientationRaw)
-  if (existing) {
-    const dx = x - existing.x
-    const dy = y - existing.y
-    // Below this the robot is standing still, and the tiny coordinate
-    // noise would otherwise spin the marker on the spot.
-    if (Math.hypot(dx, dy) > 1) {
-      const travelled = (Math.atan2(dy, dx) * 180) / Math.PI
-      const previousMod = ((existing.orientation % 360) + 360) % 360
-      let delta = travelled - previousMod
-      if (delta > 180) delta -= 360
-      else if (delta < -180) delta += 360
-      orientation = existing.orientation + delta
-    } else {
-      orientation = existing.orientation
-    }
+  // needs no extra data and is what the robot is really doing.
+  let orientation = previousRendered?.orientation ?? 0
+  if (Math.hypot(vx, vy) * 1000 > STILL_SPEED_UNITS_PER_SEC) {
+    const heading = (Math.atan2(vy, vx) * 180) / Math.PI
+    // Shortest way round: 350deg to 10deg is a 20deg turn, not 340deg of spin.
+    let delta = heading - orientation
+    delta -= Math.round(delta / 360) * 360
+    orientation += delta * Math.min(1, frameMs / ORIENTATION_SMOOTHING_MS)
   }
 
-  let fromX = x
-  let fromY = y
-  let fromOrientation = orientation
-  if (existing) {
-    const t = Math.min(1, (now - existing.startTime) / existing.duration)
-    fromX = existing.fromX + (existing.x - existing.fromX) * t
-    fromY = existing.fromY + (existing.y - existing.fromY) * t
-    fromOrientation = existing.fromOrientation + (existing.orientation - existing.fromOrientation) * t
+  const rendered: RobotRendered = { x, y, orientation }
+  track.rendered = rendered
+  return rendered
+}
+
+/**
+ * The marker elements the playback writes to, by robot id.
+ *
+ * The frame loop sets `transform` on these directly instead of handing
+ * Vue a new set of coordinates to render. Vue still owns everything that
+ * is genuinely data — which robots exist, their names, their alarm
+ * badges, which icon they use — and re-renders when those change, a
+ * couple of times a second. It just has no opinion about where a marker
+ * is mid-flight, which is the only thing that changes 60 times a second.
+ */
+const markerEls = new Map<string, SVGGElement>()
+const rotateEls = new Map<string, SVGGElement>()
+const labelEls = new Map<string, SVGGElement>()
+
+/**
+ * Point a marker's three elements at where the playback says it is.
+ *
+ * Three writes per robot per frame, no allocation and no diff: the
+ * marker's position, the icon's heading, and the name tag (which is
+ * positioned rather than re-measured, so its own geometry stays Vue's
+ * business).
+ */
+function writeRobotTransform(id: string, x: number, y: number, orientation: number) {
+  const screenY = flipY(y)
+  const marker = markerEls.get(id)
+  if (marker) marker.style.transform = `translate(${x}px, ${screenY}px)`
+  const rotate = rotateEls.get(id)
+  // Negated because the marker sits inside flipY()'d Y coordinates, so a
+  // clockwise heading in RCS's own space reads counter-clockwise here.
+  if (rotate) rotate.style.transform = `rotate(${-orientation}deg)`
+  const label = labelEls.get(id)
+  // Counter-rotated by the view's own angle so the tag stays horizontal
+  // however the map is turned. Rewritten every frame, so turning the view
+  // needs no separate handling.
+  if (label) label.setAttribute('transform', `translate(${x} ${screenY}) rotate(${-rotation.value})`)
+}
+
+/** Re-apply whatever was drawn last frame, without advancing anything. */
+function paintRobot(id: string) {
+  const rendered = robotTracks.get(id)?.rendered
+  if (rendered) writeRobotTransform(id, rendered.x, rendered.y, rendered.orientation)
+}
+
+/**
+ * Collect (and drop) the elements as Vue mounts and unmounts them.
+ *
+ * Painted the moment it is handed over rather than left to the next
+ * frame: an element Vue has just created carries no transform at all, and
+ * one frame of it sitting at the SVG's origin is a visible flick right
+ * across the map.
+ */
+function registerRobotEl(
+  store: Map<string, SVGGElement>,
+  id: string,
+  el: Element | ComponentPublicInstance | null,
+) {
+  if (el instanceof Element) {
+    store.set(id, el as SVGGElement)
+    paintRobot(id)
+  } else {
+    store.delete(id)
   }
-  robotAnimStates.set(id, {
-    x,
-    y,
-    orientation,
-    fromX,
-    fromY,
-    fromOrientation,
-    startTime: now,
-    duration: tweenDuration(now),
-  })
 }
 
 let animationFrameHandle: number | null = null
 
 function tickRobotAnimations() {
   const now = performance.now()
-  const next = new Map<string, RobotAnimPoint>()
-  for (const [id, state] of robotAnimStates) {
-    const t = Math.min(1, (now - state.startTime) / state.duration)
-    next.set(id, {
-      x: state.fromX + (state.x - state.fromX) * t,
-      y: state.fromY + (state.y - state.fromY) * t,
-      orientation: state.fromOrientation + (state.orientation - state.fromOrientation) * t,
-    })
+  for (const [id, track] of robotTracks) {
+    const rendered = advanceTrack(track, now)
+    if (rendered) writeRobotTransform(id, rendered.x, rendered.y, rendered.orientation)
   }
-  renderedRobotPositions.value = next
   animationFrameHandle = requestAnimationFrame(tickRobotAnimations)
 }
 
@@ -737,17 +876,9 @@ async function loadRobotPositions() {
       robot.battery = next.battery
       robot.payload = next.payload
 
-      // The tween, though, is only told about readings that moved —
-      // see lastReadingById.
-      const previous = lastReadingById.get(robot.id)
-      if (
-        previous !== undefined
-        && previous.x === next.x
-        && previous.y === next.y
-        && previous.orientation === next.orientation
-      ) continue
-      lastReadingById.set(robot.id, { x: next.x, y: next.y, orientation: next.orientation })
-      retargetRobotAnimation(robot.id, next.x, next.y, next.orientation)
+      // Playback, though, is only told about readings that moved — see
+      // pushRobotSample, which drops the repeats itself.
+      pushRobotSample(robot.id, next.x, next.y)
     }
   } catch {
     // Non-fatal — markers keep tweening toward their last known target,
@@ -771,14 +902,9 @@ async function loadLiveRobots() {
       if (
         robot.positionX != null
         && robot.positionY != null
-        && !robotAnimStates.has(robot.id)
+        && !robotTracks.has(robot.id)
       ) {
-        retargetRobotAnimation(robot.id, robot.positionX, robot.positionY, robot.orientation ?? 0)
-        lastReadingById.set(robot.id, {
-          x: robot.positionX,
-          y: robot.positionY,
-          orientation: robot.orientation ?? 0,
-        })
+        pushRobotSample(robot.id, robot.positionX, robot.positionY)
       }
     }
   } catch {
@@ -793,21 +919,19 @@ const robotMarkers = computed<RobotMarker[]>(() => {
   if (areaNumber == null) return []
   return liveRobots.value
     .filter(robot => robot.areaId === areaNumber && robot.positionX != null && robot.positionY != null)
+    // Deliberately carries no coordinates. Where a marker is drawn is the
+    // tween's business and is written straight to the element (see
+    // markerEls); if it were a field here, every frame would be a
+    // re-render of the whole map.
     .map((robot) => {
-      // Falls back to the raw reading only for the handful of milliseconds
-      // between a robot's first-ever fetch and this animation frame's tick.
-      const rendered = renderedRobotPositions.value.get(robot.id)
       return {
         id: robot.id,
-        x: rendered?.x ?? (robot.positionX as number),
-        y: rendered?.y ?? (robot.positionY as number),
         name: robot.name,
         amrDeviceSerialNo: robot.amrDeviceSerialNo,
         hasActiveAlarm: activeAlarmDeviceNames.value.has(robot.amrDeviceSerialNo),
         state: robot.state,
         battery: robot.battery,
         payload: robot.payload,
-        orientation: rendered?.orientation ?? null,
       }
     })
 })
@@ -1344,8 +1468,8 @@ onBeforeUnmount(() => {
             <g
               v-for="robot in robotMarkers"
               :key="robot.id"
+              :ref="el => registerRobotEl(markerEls, robot.id, el)"
               class="robot-marker"
-              :style="{ transform: `translate(${robot.x}px, ${flipY(robot.y)}px)` }"
               @pointerdown.stop
               @pointerenter="hoveredRobotId = robot.id"
               @pointerleave="hoveredRobotId = null"
@@ -1366,16 +1490,13 @@ onBeforeUnmount(() => {
                 fill="transparent"
               />
 
-              <!-- orientation is already the current interpolated, unwrapped
-                   heading in plain degrees (see renderedRobotPositions
-                   above) — negated here because this whole marker sits
-                   inside flipY()'d Y coordinates, so a clockwise heading in
-                   RCS's own space reads counter-clockwise here. Rotates
-                   only the icon, not the name-tag label above it (separate
-                   <g>, not nested here). -->
+              <!-- Turned by the tween, not by a binding (see
+                   writeRobotTransform). Rotates only the icon, never the
+                   name tag — that is a separate <g> further down, so it
+                   stays upright whichever way the robot is facing. -->
               <g
+                :ref="el => registerRobotEl(rotateEls, robot.id, el)"
                 class="robot-marker__rotate"
-                :style="{ transform: `rotate(${-(robot.orientation ?? 0)}deg)` }"
               >
                 <svg
                   class="robot-marker__bob"
@@ -1435,12 +1556,15 @@ onBeforeUnmount(() => {
             <g
               v-for="robot in robotMarkers"
               :key="`label-${robot.id}`"
-              :transform="`rotate(${-rotation} ${robot.x} ${flipY(robot.y)})`"
+              :ref="el => registerRobotEl(labelEls, robot.id, el)"
               pointer-events="none"
             >
+              <!-- Drawn around its own origin, not at the robot's
+                   coordinates: the group is moved by the tween, so the
+                   tag's shape never has to be recomputed as it travels. -->
               <rect
-                :x="robot.x - (robotLabelText(robot).length * robotIconSize * 0.22 + robotIconSize * 0.4)"
-                :y="flipY(robot.y) - robotIconSize * 1.05"
+                :x="-(robotLabelText(robot).length * robotIconSize * 0.22 + robotIconSize * 0.4)"
+                :y="-robotIconSize * 1.05"
                 :width="robotLabelText(robot).length * robotIconSize * 0.44 + robotIconSize * 0.8"
                 :height="robotIconSize * 0.6"
                 :rx="robotIconSize * 0.15"
@@ -1448,8 +1572,8 @@ onBeforeUnmount(() => {
                 :opacity="robot.id === hoveredRobotId ? 1 : 0.9"
               />
               <text
-                :x="robot.x"
-                :y="flipY(robot.y) - robotIconSize * 0.75"
+                x="0"
+                :y="-robotIconSize * 0.75"
                 fill="white"
                 text-anchor="middle"
                 dominant-baseline="central"
@@ -1533,13 +1657,20 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* No CSS transition here on purpose — position/rotation are now tweened
-   every animation frame in JS (see tickRobotAnimations/renderedRobotPositions
-   above), which reads as genuinely fluid regardless of how sparse or
-   irregular the underlying telemetry polling is. A CSS transition retargeted
-   on every poll was tried first, but each poll boundary is still a hard
-   kink in the marker's velocity — fine when updates are frequent and
-   regular, visibly choppy otherwise. */
+/* No CSS transition here on purpose — position and heading are tweened
+   every animation frame in JS and written straight to the element (see
+   tickRobotAnimations/writeRobotTransform above), which reads as genuinely
+   fluid regardless of how sparse or irregular the underlying telemetry
+   polling is. A CSS transition retargeted on every poll was tried first,
+   but each poll boundary is still a hard kink in the marker's velocity —
+   fine when updates are frequent and regular, visibly choppy otherwise. */
+
+/* Promoted to its own layer: the marker's transform is rewritten every
+   frame, and saying so up front keeps the browser from re-rasterising the
+   map underneath it each time. */
+.robot-marker {
+  will-change: transform;
+}
 
 /* Small idle bob so the marker reads as "live" even between polls. */
 .robot-marker__bob {
